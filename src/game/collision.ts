@@ -1,18 +1,27 @@
 import * as THREE from 'three'
-import Player from './player'
+import { useGameStore } from '../stores/gameStore'
 
 export enum CollisionType {
+  NONE,
   WALL,
   TRAIL,
-  PLAYER // For future use
+  PLAYER
 }
 
+export interface CollisionResult {
+  collided: boolean
+  type: CollisionType
+  point?: THREE.Vector3
+}
+
+// Check if player is near walls or trail segments (for speed boost)
 export const checkProximity = (
-  player: Player,
+  playerObject: THREE.Object3D,
   walls: THREE.Object3D[],
-  trailSegments: THREE.LineSegments[]
+  trailSegments: THREE.Mesh[]
 ): boolean => {
-  const playerBox = new THREE.Box3().setFromObject(player.object)
+  // Create a proximity box around the player
+  const playerBox = new THREE.Box3().setFromObject(playerObject)
   playerBox.expandByScalar(2) // Proximity detection range
 
   // Check proximity with walls
@@ -25,7 +34,7 @@ export const checkProximity = (
 
   // Check proximity with trail segments
   for (let i = 0; i < trailSegments.length - 2; i++) {
-    // Ignore last two segments
+    // Ignore last two segments to prevent self-detection
     const segment = trailSegments[i]
     const segmentBox = new THREE.Box3().setFromObject(segment)
     if (playerBox.intersectsBox(segmentBox)) {
@@ -36,30 +45,38 @@ export const checkProximity = (
   return false
 }
 
+// Check if player has collided with walls, trail segments, or opponent
 export const checkCollision = (
-  player: Player,
+  playerObject: THREE.Object3D,
   walls: THREE.Object3D[],
-  trailSegments: THREE.LineSegments[],
-  opponentTrailSegments: THREE.LineSegments[]
-): { type: CollisionType; collided: boolean } => {
-  const playerBox = new THREE.Box3().setFromObject(player.object)
+  trailSegments: THREE.Mesh[],
+  opponentTrailSegments: THREE.Mesh[] = []
+): CollisionResult => {
+  const playerBox = new THREE.Box3().setFromObject(playerObject)
 
   // Check collision with walls
   for (const wall of walls) {
     const wallBox = new THREE.Box3().setFromObject(wall)
     wallBox.expandByScalar(0.1) // Small buffer for wall collisions
     if (playerBox.intersectsBox(wallBox)) {
-      return { type: CollisionType.WALL, collided: true }
+      return {
+        collided: true,
+        type: CollisionType.WALL,
+        point: playerObject.position.clone()
+      }
     }
   }
 
-  // Check collision with own trail segments
+  // Check collision with own trail segments (excluding the newest ones)
   for (let i = 0; i < trailSegments.length - 2; i++) {
-    // Ignore last two segments
     const segment = trailSegments[i]
     const segmentBox = new THREE.Box3().setFromObject(segment)
     if (playerBox.intersectsBox(segmentBox)) {
-      return { type: CollisionType.TRAIL, collided: true }
+      return {
+        collided: true,
+        type: CollisionType.TRAIL,
+        point: playerObject.position.clone()
+      }
     }
   }
 
@@ -67,9 +84,16 @@ export const checkCollision = (
   for (const segment of opponentTrailSegments) {
     const segmentBox = new THREE.Box3().setFromObject(segment)
     if (playerBox.intersectsBox(segmentBox)) {
-      return { type: CollisionType.PLAYER, collided: true }
+      return {
+        collided: true,
+        type: CollisionType.PLAYER,
+        point: playerObject.position.clone()
+      }
     }
   }
 
-  return { type: null, collided: false }
+  return {
+    collided: false,
+    type: CollisionType.NONE
+  }
 }

@@ -1,61 +1,157 @@
 import * as THREE from 'three';
-import { updateCameraPosition, updateOrbitingCamera } from './camera';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import Player from './player';
+import { createWallMaterial } from '../materials/gameMaterials';
 import { createScoreIndicator } from './ui';
+import { useGameStore } from '../stores/gameStore';
+import { useEventStore, GameEvent } from '../stores/eventStore';
 
+// Scene elements
 let scene: THREE.Scene;
 let camera: THREE.PerspectiveCamera;
 let renderer: THREE.WebGLRenderer;
 let player: Player;
-let walls: THREE.Object3D[];
+let gridHelper: THREE.GridHelper;
 let speedLines: THREE.LineSegments;
-let scoreIndicator: THREE.Sprite;
 
 export const initThree = () => {
+    const gameStore = useGameStore();
+    const eventStore = useEventStore();
+
+    // Initialize scene
     scene = new THREE.Scene();
+
+    // Initialize camera
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+    // Initialize renderer
     renderer = new THREE.WebGLRenderer();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    document.getElementById('game-canvas').appendChild(renderer.domElement);
+    document.getElementById('game-canvas')?.appendChild(renderer.domElement);
 
+    // Add lighting
     const ambientLight = new THREE.AmbientLight(0xff4040);
     scene.add(ambientLight);
     const directionalLight = new THREE.DirectionalLight(0xff4040, 0.5);
     directionalLight.position.set(1, 1, 1);
     scene.add(directionalLight);
 
-    const gridHelper = new THREE.GridHelper(100, 100, 0xaa77aa, 0xaa77aa);
+    // Create grid
+    const gridSize = 50;
+    gridHelper = new THREE.GridHelper(gridSize * 2, gridSize * 2, 0xaa77aa, 0xaa77aa);
     scene.add(gridHelper);
 
+    // Create player
     player = new Player();
     scene.add(player.object);
-
     player.loadModel('/models/light_cycle.glb');
 
-    updateCameraPosition(camera, player.object, new THREE.Vector3(0, 0, 1), false, true);
-
-    walls = createWalls();
+    // Create walls
+    const walls = createWalls(gridSize);
     walls.forEach(wall => scene.add(wall));
+    gameStore.sceneObjects.value.walls = walls;
 
-    createSpeedLines(scene);
-    createScoreIndicator(scene);
+    // Create speed lines
+    speedLines = createSpeedLines();
+    scene.add(speedLines);
+
+    // Create score indicator
+    const scoreIndicator = createScoreIndicator(scene);
+    gameStore.sceneObjects.value.scoreIndicator = scoreIndicator;
+
+    // Return objects that may be needed elsewhere
+    return {
+        scene,
+        camera,
+        renderer,
+        player,
+        speedLines
+    };
 };
 
+// Create walls for the game arena
+const createWalls = (gridSize: number): THREE.Object3D[] => {
+    const wallMaterial = createWallMaterial();
+    const wallGeometry = new THREE.PlaneGeometry(gridSize * 2, 3);
+
+    const walls = [
+        new THREE.Object3D().add(new THREE.Mesh(wallGeometry, wallMaterial)),
+        new THREE.Object3D().add(new THREE.Mesh(wallGeometry, wallMaterial)),
+        new THREE.Object3D().add(new THREE.Mesh(wallGeometry, wallMaterial)),
+        new THREE.Object3D().add(new THREE.Mesh(wallGeometry, wallMaterial))
+    ];
+
+    // Position the walls
+    walls[0].rotateY(Math.PI / 2).position.set(-gridSize, 1.5, 0);
+    walls[1].rotateY(-Math.PI / 2).position.set(gridSize, 1.5, 0);
+    walls[2].position.set(0, 1.5, -gridSize);
+    walls[3].rotateY(Math.PI).position.set(0, 1.5, gridSize);
+
+    return walls;
+};
+
+// Create speed lines effect
+const createSpeedLines = (): THREE.LineSegments => {
+    const speedLineCount = 5;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(speedLineCount * 6);
+    const material = new THREE.LineBasicMaterial({
+        color: 0xffffff,
+        linewidth: 8,
+        transparent: true,
+        opacity: 0.7
+    });
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const speedLines = new THREE.LineSegments(geometry, material);
+    speedLines.visible = false;
+
+    return speedLines;
+};
+
+// Handle window resize
 export const handleResize = () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (camera && renderer) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
 };
 
-export const animate = (isMoving: any) => {
-    const animateLoop = () => {
-        requestAnimationFrame(animateLoop);
-        if (isMoving.value) {
-            updatePlayerPosition(player, new THREE.Vector3(0, 0, 1), isMoving.value, camera, gameStore);
-            updateCameraPosition(camera, player.object, new THREE.Vector3(0, 0, 1), isMoving.value);
-        } else {
-            updateOrbitingCamera(camera, player.object);
-        }
-        // updateTrailMaterialTime();
-        updateModelOrientation();
-        renderer
+// Animation loop
+export const animate = (gameTime?: number) => {
+    const gameStore = useGameStore();
+
+    // Update player model position from game store
+    if (player && gameStore.playerPosition) {
+        player.object.position.set(
+            gameStore.playerPosition.x,
+            gameStore.playerPosition.y,
+            gameStore.playerPosition.z
+        );
+    }
+
+    // Update player rotation from game store
+    if (player && gameStore.playerQuaternion) {
+        player.object.quaternion.copy(gameStore.playerQuaternion);
+    }
+
+    // Render the scene
+    if (scene && camera && renderer) {
+        renderer.render(scene, camera);
+    }
+
+    // Request next frame
+    requestAnimationFrame(animate);
+};
+
+// Return scene objects for use elsewhere
+export const getSceneObjects = () => {
+    return {
+        scene,
+        camera,
+        renderer,
+        player,
+        speedLines
+    };
+};

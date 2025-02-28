@@ -1,107 +1,198 @@
 import * as THREE from 'three'
-import Player from './player'
-import { updateCameraPosition } from './camera'
+import { useGameStore } from '../stores/gameStore'
+import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity, CollisionType } from './collision'
-import { updateScoreIndicatorPosition } from './ui'
+import { updateCameraPosition, updateOrbitingCamera } from './camera'
+import { updateSpeedLines } from './effects'
+import { updateScoreIndicator, updateScoreIndicatorPosition } from './ui'
 
-export const baseSpeed = 0.1
-const maxSpeed = 10
+// Game constants
 const accelerationRate = 0.005
-let isAccelerating = false
 
-const trailSegments: THREE.Mesh[] = []
-const activeTrailSegment: THREE.Mesh | null = null
-const lastTrailPosition = new THREE.Vector3()
-
+// Handle keyboard input
 export const handleKeyDown = (
   event: KeyboardEvent,
-  player: Player,
-  direction: THREE.Vector3,
-  isMoving: boolean,
-  currentSpeed: { value: number }
+  player: any,
+  sceneObjects: any
 ) => {
+  const gameStore = useGameStore()
+  const eventStore = useEventStore()
+
   switch (event.code) {
     case 'Space':
-      isMoving = !isMoving
+      // Toggle movement
+      gameStore.toggleMovement()
+      eventStore.emit(
+        gameStore.isMoving ? GameEvent.PLAYER_MOVE : GameEvent.PLAYER_MOVE,
+        { isMoving: gameStore.isMoving }
+      )
       break
+
     case 'ArrowLeft':
     case 'ArrowRight':
-      if (isMoving) {
+      if (gameStore.isMoving) {
+        // Calculate rotation angle
         const rotationAngle = event.code === 'ArrowLeft' ? Math.PI / 2 : -Math.PI / 2
+
+        // Rotate player
         player.rotate(rotationAngle)
-        direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotationAngle)
-        currentSpeed.value = Math.max(currentSpeed.value * (2 / 3), baseSpeed)
+
+        // Reduce speed after turning
+        const newSpeed = Math.max(gameStore.currentSpeed * (2 / 3), gameStore.baseSpeed)
+        gameStore.setSpeed(newSpeed)
+
+        // Reset trail segment
+        createNewTrailSegment(player, sceneObjects.value.scene)
+
+        // Emit turn event
+        eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
       }
+      break
   }
 }
 
-export const updatePlayerPosition = (
-  player: Player,
-  direction: THREE.Vector3,
-  isMoving: boolean,
-  camera: THREE.PerspectiveCamera,
-  gameStore: any,
-  opponentTrailSegments: THREE.LineSegments[],
-  currentSpeed: { value: number }
+// Update player position and game state
+export const updateGame = (
+  player: any,
+  sceneObjects: any
 ) => {
-  if (isMoving) {
-    const isNearWallOrTrail = checkProximity(player, walls, trailSegments)
+  const gameStore = useGameStore()
+  const eventStore = useEventStore()
 
-    if (isNearWallOrTrail) {
-      isAccelerating = true
-      currentSpeed.value = Math.min(currentSpeed.value + accelerationRate, maxSpeed)
-    } else {
-      isAccelerating = false
-      currentSpeed.value = Math.max(currentSpeed.value - accelerationRate / 5, baseSpeed)
-    }
-
-    player.updatePosition(currentSpeed.value)
-
-    const collisionResult = checkCollision(player, walls, trailSegments, opponentTrailSegments)
-    if (collisionResult.collided) {
-      if (collisionResult.type === CollisionType.PLAYER) {
-        // Handle bonus points for opponent
-        gameStore.addBonusPointsToOpponent()
-      }
-      endGame()
-      return
-    }
-
-    updateTrail(player, trailSegments, activeTrailSegment, lastTrailPosition)
-    updateSpeedLines(player, direction, currentSpeed, baseSpeed, maxSpeed, speedLines)
-
-    gameStore.updatePlayerPosition({
-      x: player.object.position.x,
-      y: player.object.position.y,
-      z: player.object.position.z
-    })
-
-    updateCameraPosition(camera, player.object, direction, isMoving)
-    updateScoreIndicatorPosition(player, scoreIndicator)
+  if (!gameStore.isPlaying || !gameStore.isMoving) {
+    return
   }
+
+  // Check proximity to walls or trails for speed boost
+  const isNearWallOrTrail = checkProximity(
+    player.object,
+    sceneObjects.value.walls || [],
+    sceneObjects.value.trailSegments || []
+  )
+
+  // Update acceleration and speed
+  if (isNearWallOrTrail) {
+    gameStore.setAccelerating(true)
+    const newSpeed = Math.min(
+      gameStore.currentSpeed + accelerationRate,
+      gameStore.maxSpeed
+    )
+    gameStore.setSpeed(newSpeed)
+  } else {
+    gameStore.setAccelerating(false)
+    const newSpeed = Math.max(
+      gameStore.currentSpeed - accelerationRate / 5,
+      gameStore.baseSpeed
+    )
+    gameStore.setSpeed(newSpeed)
+  }
+
+  // Update player position
+  player.updatePosition(gameStore.currentSpeed)
+
+  // Check for collisions
+  const collisionResult = checkCollision(
+    player.object,
+    sceneObjects.value.walls || [],
+    sceneObjects.value.trailSegments || [],
+    sceneObjects.value.opponentTrailSegments || []
+  )
+
+  if (collisionResult.collided) {
+    // Emit collision event
+    eventStore.emit(GameEvent.PLAYER_COLLISION, collisionResult)
+    endGame(gameStore.currentScore)
+    return
+  }
+
+  // Update trail
+  updateTrail(player, sceneObjects)
+
+  // Update visual effects
+  updateSpeedLines(
+    sceneObjects.value.speedLines,
+    player.object,
+    gameStore.playerDirection,
+    gameStore.isAccelerating,
+    gameStore.currentSpeed,
+    gameStore.baseSpeed,
+    gameStore.maxSpeed
+  )
+
+  // Update camera based on movement state
+  updateCameraPosition(
+    sceneObjects.value.camera,
+    player.object,
+    gameStore.isMoving
+  )
+
+  // Update score indicator
+  updateScoreIndicatorPosition(
+    player.object,
+    sceneObjects.value.scoreIndicator
+  )
+
+  // Increment score based on current speed
+  gameStore.incrementScore(gameStore.currentSpeed * 10)
+
+  // Update score display
+  updateScoreIndicator(gameStore.currentScore, sceneObjects.value.scoreIndicator)
 }
 
-export const updateTrail = (
-  player: Player,
-  trailSegments: THREE.Mesh[],
-  activeTrailSegment: THREE.Mesh | null,
-  lastTrailPosition: THREE.Vector3
-) => {
-  const currentPosition = player.object.position.clone()
-  if (lastTrailPosition.distanceTo(currentPosition) > 1) {
-    const geometry = new THREE.BoxGeometry(1, 1, 1)
-    const material = new THREE.MeshBasicMaterial({ color: 0xff0000 })
-    const trailSegment = new THREE.Mesh(geometry, material)
-    trailSegment.position.copy(currentPosition)
-    trailSegments.push(trailSegment)
-    scene.add(trailSegment)
-    lastTrailPosition.copy(currentPosition)
-  }
+// Create a new trail segment when changing direction
+const createNewTrailSegment = (player: any, scene: THREE.Scene) => {
+  const gameStore = useGameStore()
+
+  // Store the current position as a new trail point
+  gameStore.addTrailPosition({
+    x: player.object.position.x,
+    y: player.object.position.y,
+    z: player.object.position.z
+  })
+
+  // Additional trail creation logic will go here
+  // This will be implemented in the Trail system
 }
 
-export const endGame = () => {
-  isMoving = false
+// Update the trail behind the player
+const updateTrail = (player: any, sceneObjects: any) => {
+  // Trail update logic will be implemented here
+  // This depends on the trail visualization system
+}
+
+// End the game
+export const endGame = (finalScore: number) => {
+  const gameStore = useGameStore()
+  const eventStore = useEventStore()
+
+  // Update game state
   gameStore.endGame()
-  alert('Game Over! Your score: ' + parseInt(gameScore.value) + '!')
-  resetGame()
+
+  // Emit game end event
+  eventStore.emit(GameEvent.GAME_END, { score: finalScore })
+
+  // Show game over message
+  alert(`Game Over! Your score: ${Math.floor(finalScore)}!`)
+}
+
+// Reset the game state for a new game
+export const resetGame = (player: any, sceneObjects: any) => {
+  const gameStore = useGameStore()
+
+  // Reset player position
+  player.resetPosition()
+
+  // Clear trails
+  sceneObjects.value.trailSegments = []
+
+  // Reset game state
+  gameStore.resetGame()
+
+  // Reset camera
+  updateCameraPosition(
+    sceneObjects.value.camera,
+    player.object,
+    false,
+    true
+  )
 }

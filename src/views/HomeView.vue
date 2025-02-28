@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import TheWelcome from '../components/TheWelcome.vue'
+import GameCanvas from '../components/GameCanvas.vue'
 </script>
 
 <template>
   <main>
-    <TheWelcome />
+    <GameCanvas />
   </main>
 </template>
