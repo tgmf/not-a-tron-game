@@ -7,7 +7,9 @@
 <script lang="ts">
 import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
-import { useGameStore } from '../stores/gameStore';
+import { useGameStore } from '../stores/gameStore'
+import { usePlayerStore } from '../stores/playerStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { initThree, handleResize, animate } from '../game/gameInit';
 import { handleKeyDown, updatePlayerPosition, endGame, baseSpeed } from '../game/gameLogic';
 import { createScoreIndicator, updateScoreIndicator, updateScoreIndicatorPosition, startScoreCounter } from '../game/ui';
@@ -16,7 +18,9 @@ import { createWallMaterial, createTrailMaterials, createPlayerMaterial } from '
 export default defineComponent({
     name: 'GameCanvas',
     setup() {
-        const gameStore = useGameStore();
+        const gameStore = useGameStore()
+        const playerStore = usePlayerStore()
+        const settingsStore = useSettingsStore()
         const isMoving = ref(false);
         const gameScore = ref(0);
         const currentSpeed = ref(baseSpeed);
