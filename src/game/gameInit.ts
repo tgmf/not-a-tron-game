@@ -1,9 +1,11 @@
+// src/game/gameInit.ts
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import Player from './player';
 import { createWallMaterial } from '../materials/gameMaterials';
 import { createScoreIndicator } from './ui';
 import { useGameStore } from '../stores/gameStore';
+import { usePlayerStore } from '../stores/playerStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 
 // Scene elements
@@ -13,9 +15,13 @@ let renderer: THREE.WebGLRenderer;
 let player: Player;
 let gridHelper: THREE.GridHelper;
 let speedLines: THREE.LineSegments;
+const trailSegments: THREE.Mesh[] = [];
+let walls: THREE.Object3D[] = [];
+let scoreIndicator: THREE.Sprite | null = null;
 
 export const initThree = () => {
     const gameStore = useGameStore();
+    const playerStore = usePlayerStore();
     const eventStore = useEventStore();
 
     // Initialize scene
@@ -47,17 +53,21 @@ export const initThree = () => {
     player.loadModel('/models/light_cycle.glb');
 
     // Create walls
-    const walls = createWalls(gridSize);
+    walls = createWalls(gridSize);
     walls.forEach(wall => scene.add(wall));
-    gameStore.sceneObjects.value.walls = walls;
 
     // Create speed lines
     speedLines = createSpeedLines();
     scene.add(speedLines);
 
     // Create score indicator
-    const scoreIndicator = createScoreIndicator(scene);
-    gameStore.sceneObjects.value.scoreIndicator = scoreIndicator;
+    scoreIndicator = createScoreIndicator(scene);
+
+    // Event: Game Start
+    eventStore.emit(GameEvent.GAME_START, {
+        gridSize,
+        scene: scene
+    });
 
     // Return objects that may be needed elsewhere
     return {
@@ -65,7 +75,10 @@ export const initThree = () => {
         camera,
         renderer,
         player,
-        speedLines
+        speedLines,
+        trailSegments,
+        walls,
+        scoreIndicator
     };
 };
 
@@ -119,21 +132,16 @@ export const handleResize = () => {
 };
 
 // Animation loop
-export const animate = (gameTime?: number) => {
-    const gameStore = useGameStore();
+export const animate = () => {
+    const playerStore = usePlayerStore();
 
-    // Update player model position from game store
-    if (player && gameStore.playerPosition) {
+    // Update player model position from player store
+    if (player && playerStore.position) {
         player.object.position.set(
-            gameStore.playerPosition.x,
-            gameStore.playerPosition.y,
-            gameStore.playerPosition.z
+            playerStore.position.x,
+            playerStore.position.y,
+            playerStore.position.z
         );
-    }
-
-    // Update player rotation from game store
-    if (player && gameStore.playerQuaternion) {
-        player.object.quaternion.copy(gameStore.playerQuaternion);
     }
 
     // Render the scene
@@ -152,6 +160,9 @@ export const getSceneObjects = () => {
         camera,
         renderer,
         player,
-        speedLines
+        speedLines,
+        trailSegments,
+        walls,
+        scoreIndicator
     };
 };

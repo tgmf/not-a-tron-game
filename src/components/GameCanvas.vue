@@ -1,68 +1,53 @@
 <template>
     <div>
         <div id="game-canvas" tabindex="0" @keydown="handleKeyDown"></div>
-        <div v-if="gameState.gameOver" class="game-over">
+        <div v-if="!gameStore.isPlaying && gameStore.score > 0" class="game-over">
             <h2>Game Over!</h2>
-            <p>Your score: {{ gameState.currentScore }}</p>
+            <p>Your score: {{ Math.floor(gameStore.score) }}</p>
             <button @click="restartGame">Play Again</button>
         </div>
     </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
-import { useGameStores } from '../stores/gameStore';
+import { useGameStore } from '../stores/gameStore';
+import { usePlayerStore } from '../stores/playerStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
-import { updateScoreIndicator } from '../game/ui';
 
 export default defineComponent({
     name: 'GameCanvas',
     setup() {
         // Get stores
-        const { gameState, player, scene } = useGameStores();
+        const gameStore = useGameStore();
+        const playerStore = usePlayerStore();
         const eventStore = useEventStore();
 
-        // Game objects
-        let sceneObjects: ReturnType<typeof getSceneObjects> | null = null;
+        // Scene objects reference
+        const sceneObjects = ref<ReturnType<typeof getSceneObjects> | null>(null);
 
         // Handle keyboard input
         const handleKeyInput = (event: KeyboardEvent) => {
-            if (!sceneObjects) return;
-            handleKeyDown(event, sceneObjects.player, sceneObjects);
+            if (!sceneObjects.value) return;
+            handleKeyDown(event, sceneObjects.value.player, sceneObjects.value);
         };
 
         // Start a new game
         const restartGame = () => {
-            if (!sceneObjects) return;
-            resetGame(sceneObjects.player, sceneObjects);
-        };
-
-        // Setup game event listeners
-        const setupEvents = () => {
-            // Listen for game end events
-            eventStore.on(GameEvent.GAME_END, (payload) => {
-                console.log('Game over!', payload);
-                // Display game over UI is now handled by the template
-            });
-
-            // Listen for score updates
-            eventStore.on(GameEvent.SCORE_UPDATE, (payload) => {
-                if (sceneObjects && sceneObjects.scoreIndicator) {
-                    updateScoreIndicator(payload.score, sceneObjects.scoreIndicator);
-                }
-            });
+            if (!sceneObjects.value) return;
+            resetGame(sceneObjects.value.player, sceneObjects.value);
         };
 
         // Game loop
         const gameLoop = () => {
-            if (!sceneObjects) return;
+            if (!sceneObjects.value) return;
 
             // Update game state
-            if (gameState.isPlaying && !gameState.gameOver) {
-                updateGame(sceneObjects.player, sceneObjects);
+            if (gameStore.isPlaying) {
+                updateGame(sceneObjects.value.player, sceneObjects.value);
             }
 
             // Request next frame
@@ -72,7 +57,7 @@ export default defineComponent({
         // Initialize the game
         onMounted(() => {
             // Initialize Three.js scene
-            sceneObjects = initThree();
+            sceneObjects.value = initThree();
 
             // Start animation loop
             animate();
@@ -81,10 +66,12 @@ export default defineComponent({
             gameLoop();
 
             // Start new game
-            gameState.startGame();
+            gameStore.startGame();
 
-            // Setup event listeners
-            setupEvents();
+            // Listen for game events
+            eventStore.on(GameEvent.GAME_END, (payload) => {
+                console.log('Game over!', payload);
+            });
 
             // Focus the canvas for keyboard input
             const canvas = document.getElementById('game-canvas');
@@ -97,21 +84,20 @@ export default defineComponent({
         // Cleanup
         onUnmounted(() => {
             // End game
-            gameState.endGame();
+            gameStore.endGame();
 
             // Remove event listeners
             window.removeEventListener('resize', handleResize);
 
             // Dispose of Three.js resources if needed
-            if (sceneObjects && sceneObjects.renderer) {
-                sceneObjects.renderer.dispose();
+            if (sceneObjects.value && sceneObjects.value.renderer) {
+                sceneObjects.value.renderer.dispose();
             }
         });
 
         return {
-            gameState,
-            player,
-            scene,
+            gameStore,
+            playerStore,
             handleKeyDown: handleKeyInput,
             restartGame
         };

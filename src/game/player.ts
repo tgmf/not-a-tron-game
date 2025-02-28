@@ -1,6 +1,7 @@
+// src/game/player.ts
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { useGameStore } from '../stores/gameStore'
+import { usePlayerStore } from '../stores/playerStore'
 
 export default class Player {
   object: THREE.Object3D
@@ -38,10 +39,9 @@ export default class Player {
     this.object.rotateY(angle)
     this.direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle)
 
-    // Update game store
-    const gameStore = useGameStore()
-    gameStore.updatePlayerDirection(this.direction)
-    gameStore.updatePlayerQuaternion(this.object.quaternion)
+    // Update player store
+    const playerStore = usePlayerStore()
+    playerStore.updateDirection(this.direction)
 
     // If model exists, ensure it maintains the correct orientation
     if (this.model) {
@@ -53,9 +53,9 @@ export default class Player {
     // Calculate new position
     this.object.position.add(this.direction.clone().multiplyScalar(speed))
 
-    // Update game store with new position
-    const gameStore = useGameStore()
-    gameStore.updatePlayerPosition({
+    // Update player store with new position
+    const playerStore = usePlayerStore()
+    playerStore.updatePosition({
       x: this.object.position.x,
       y: this.object.position.y,
       z: this.object.position.z
@@ -78,15 +78,9 @@ export default class Player {
       this.model.rotation.y = Math.PI
     }
 
-    // Update game store
-    const gameStore = useGameStore()
-    gameStore.updatePlayerPosition({
-      x: this.object.position.x,
-      y: this.object.position.y,
-      z: this.object.position.z
-    })
-    gameStore.updatePlayerDirection(this.direction)
-    gameStore.updatePlayerQuaternion(this.object.quaternion)
+    // Update player store
+    const playerStore = usePlayerStore()
+    playerStore.resetPlayer()
 
     // Update collider
     this.updateCollider()
