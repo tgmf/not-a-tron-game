@@ -1,3 +1,4 @@
+<!-- src/components/ScoreDisplay.vue -->
 <template>
     <div class="score-display">
         <span class="score">{{ formattedScore }}</span>
@@ -6,15 +7,15 @@
 
 <script lang="ts">
 import { defineComponent, computed } from 'vue';
-import { useGameStores } from '../stores/gameStore';
+import { useGameStore } from '../stores/gameStore';
 
 export default defineComponent({
     name: 'ScoreDisplay',
     setup() {
-        const { gameState } = useGameStores();
+        const gameStore = useGameStore();
 
         const formattedScore = computed(() => {
-            return gameState.currentScore.toLocaleString();
+            return Math.floor(gameStore.score).toLocaleString();
         });
 
         return {

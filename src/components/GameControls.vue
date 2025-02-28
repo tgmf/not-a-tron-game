@@ -1,27 +1,31 @@
+<!-- src/components/GameControls.vue -->
 <template>
-    <div class="game-controls" v-if="!gameState.isPlaying || !gameState.isMoving">
+    <div class="game-controls" v-if="!playerStore.isMoving || !gameStore.isPlaying">
         <h3>Controls</h3>
         <ul>
             <li><strong>Space:</strong> Start/Pause</li>
             <li><strong>Left Arrow:</strong> Turn Left</li>
             <li><strong>Right Arrow:</strong> Turn Right</li>
         </ul>
-        <p v-if="!gameState.isPlaying">Press Space to start</p>
-        <p v-else-if="!gameState.isMoving">Game paused</p>
+        <p v-if="!gameStore.isPlaying">Press Space to start</p>
+        <p v-else-if="!playerStore.isMoving">Game paused</p>
     </div>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue';
-import { useGameStores } from '../stores/gameStore';
+import { useGameStore } from '../stores/gameStore';
+import { usePlayerStore } from '../stores/playerStore';
 
 export default defineComponent({
     name: 'GameControls',
     setup() {
-        const { gameState } = useGameStores();
+        const gameStore = useGameStore();
+        const playerStore = usePlayerStore();
 
         return {
-            gameState
+            gameStore,
+            playerStore
         };
     }
 });

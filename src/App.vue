@@ -1,10 +1,9 @@
-<!-- <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
-</script> -->
+<!-- src/App.vue -->
 <template>
   <GameCanvas />
   <ScoreDisplay />
   <GameControls />
+  <!-- <SettingsPanel /> --> <!-- Uncomment when implemented -->
 </template>
 
 <script lang="ts">
@@ -12,6 +11,7 @@ import { defineComponent } from 'vue';
 import GameCanvas from './components/GameCanvas.vue';
 import ScoreDisplay from './components/ScoreDisplay.vue';
 import GameControls from './components/GameControls.vue';
+// import SettingsPanel from './components/SettingsPanel.vue'; // Uncomment when implemented
 
 export default defineComponent({
   name: 'App',
@@ -19,6 +19,7 @@ export default defineComponent({
     GameCanvas,
     ScoreDisplay,
     GameControls
+    // SettingsPanel // Uncomment when implemented
   }
 });
 </script>
