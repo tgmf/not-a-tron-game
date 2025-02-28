@@ -1,19 +1,22 @@
 <template>
     <div>
-        <div id="game-canvas" tabindex="0" @keydown="handleKeyDown"></div>
-        <div v-if="!gameStore.isPlaying && gameStore.score > 0" class="game-over">
+        <div id="game-canvas" tabindex="0" @keydown="handleKeyInput"></div>
+        <div v-if="gameStore.isGameOver" class="game-over">
             <h2>Game Over!</h2>
             <p>Your score: {{ Math.floor(gameStore.score) }}</p>
+            <p v-if="gameStore.score === gameStore.highScore" class="high-score">New High Score!</p>
+            <p v-else>High Score: {{ Math.floor(gameStore.highScore) }}</p>
             <button @click="restartGame">Play Again</button>
         </div>
     </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import * as THREE from 'three';
 import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
@@ -24,10 +27,15 @@ export default defineComponent({
         // Get stores
         const gameStore = useGameStore();
         const playerStore = usePlayerStore();
+        const settingsStore = useSettingsStore();
         const eventStore = useEventStore();
 
         // Scene objects reference
         const sceneObjects = ref<ReturnType<typeof getSceneObjects> | null>(null);
+
+        // Game loop timing
+        let lastTime = 0;
+        let animationFrameId: number | null = null;
 
         // Handle keyboard input
         const handleKeyInput = (event: KeyboardEvent) => {
@@ -41,17 +49,24 @@ export default defineComponent({
             resetGame(sceneObjects.value.player, sceneObjects.value);
         };
 
-        // Game loop
-        const gameLoop = () => {
+        // Game loop with delta time
+        const gameLoop = (time: number) => {
             if (!sceneObjects.value) return;
+
+            // Calculate delta time (in seconds)
+            const delta = (time - lastTime) / 1000;
+            lastTime = time;
+
+            // Apply game speed multiplier from settings
+            const scaledDelta = delta * settingsStore.gameSpeed;
 
             // Update game state
             if (gameStore.isPlaying) {
-                updateGame(sceneObjects.value.player, sceneObjects.value);
+                updateGame(sceneObjects.value.player, sceneObjects.value, scaledDelta);
             }
 
             // Request next frame
-            requestAnimationFrame(gameLoop);
+            animationFrameId = requestAnimationFrame(gameLoop);
         };
 
         // Initialize the game
@@ -62,8 +77,9 @@ export default defineComponent({
             // Start animation loop
             animate();
 
-            // Start game logic loop
-            gameLoop();
+            // Start game logic loop with timing
+            lastTime = performance.now();
+            animationFrameId = requestAnimationFrame(gameLoop);
 
             // Start new game
             gameStore.startGame();
@@ -86,6 +102,11 @@ export default defineComponent({
             // End game
             gameStore.endGame();
 
+            // Cancel animation frame
+            if (animationFrameId !== null) {
+                cancelAnimationFrame(animationFrameId);
+            }
+
             // Remove event listeners
             window.removeEventListener('resize', handleResize);
 
@@ -98,7 +119,7 @@ export default defineComponent({
         return {
             gameStore,
             playerStore,
-            handleKeyDown: handleKeyInput,
+            handleKeyInput,
             restartGame
         };
     }
@@ -122,6 +143,12 @@ export default defineComponent({
     padding: 2rem;
     border-radius: 8px;
     text-align: center;
+}
+
+.high-score {
+    color: #ffeb3b;
+    font-weight: bold;
+    font-size: 1.2em;
 }
 
 .game-over button {

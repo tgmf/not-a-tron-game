@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import * as THREE from 'three'
+import { useSettingsStore } from './settingsStore'
 
 export interface PlayerPosition {
     x: number
@@ -9,10 +10,14 @@ export interface PlayerPosition {
 }
 
 export const usePlayerStore = defineStore('player', () => {
+    // Get settings store for default values
+    const settingsStore = useSettingsStore()
+
     // State
     const position = ref<PlayerPosition>({ x: 0, y: 0.5, z: 0 })
     const direction = ref(new THREE.Vector3(0, 0, 1))
     const isMoving = ref(false)
+    const currentSpeed = ref(settingsStore.baseSpeed)
 
     // Actions
     function updatePosition(newPosition: PlayerPosition) {
@@ -27,10 +32,15 @@ export const usePlayerStore = defineStore('player', () => {
         isMoving.value = moving
     }
 
+    function setSpeed(speed: number) {
+        currentSpeed.value = speed
+    }
+
     function resetPlayer() {
         position.value = { x: 0, y: 0.5, z: 0 }
         direction.value = new THREE.Vector3(0, 0, 1)
         isMoving.value = false
+        currentSpeed.value = settingsStore.baseSpeed
     }
 
     return {
@@ -38,10 +48,12 @@ export const usePlayerStore = defineStore('player', () => {
         position,
         direction,
         isMoving,
+        currentSpeed,
         // Actions
         updatePosition,
         updateDirection,
         setMoving,
+        setSpeed,
         resetPlayer
     }
 })

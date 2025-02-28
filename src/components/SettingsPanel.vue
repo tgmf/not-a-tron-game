@@ -1,5 +1,5 @@
 <template>
-    <div class="settings-panel" v-if="showSettings">
+    <div class="settings-panel">
         <h3>Game Settings</h3>
 
         <div class="setting">
@@ -8,7 +8,17 @@
             <span>{{ gameSpeed }}x</span>
         </div>
 
-        <button @click="resetSettings">Reset to Default</button>
+        <div class="setting">
+            <label>
+                <input type="checkbox" v-model="showFPS" />
+                Show FPS
+            </label>
+        </div>
+
+        <div class="buttons">
+            <button @click="resetSettings" class="reset-button">Reset to Default</button>
+            <button @click="$emit('close')" class="close-button">Close</button>
+        </div>
     </div>
 </template>
 
@@ -18,9 +28,10 @@ import { useSettingsStore } from '../stores/settingsStore';
 
 export default defineComponent({
     name: 'SettingsPanel',
+    emits: ['close'],
     setup() {
         const settingsStore = useSettingsStore();
-        const showSettings = ref(false);
+        const showFPS = ref(false);
 
         // Two-way binding for settings
         const gameSpeed = computed({
@@ -32,15 +43,10 @@ export default defineComponent({
             settingsStore.resetSettings();
         }
 
-        function toggleSettings() {
-            showSettings.value = !showSettings.value;
-        }
-
         return {
-            showSettings,
+            showFPS,
             gameSpeed,
-            resetSettings,
-            toggleSettings
+            resetSettings
         };
     }
 });
@@ -66,8 +72,19 @@ export default defineComponent({
     flex-direction: column;
 }
 
+.setting:last-of-type {
+    flex-direction: row;
+    align-items: center;
+}
+
 label {
     margin-bottom: 0.5rem;
+}
+
+.buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1.5rem;
 }
 
 button {
@@ -78,10 +95,17 @@ button {
     border-radius: 4px;
     font-size: 1rem;
     cursor: pointer;
-    margin-top: 1rem;
 }
 
-button:hover {
+.reset-button:hover {
     background-color: #7b1fa2;
+}
+
+.close-button {
+    background-color: #616161;
+}
+
+.close-button:hover {
+    background-color: #424242;
 }
 </style>

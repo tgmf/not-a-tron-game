@@ -7,7 +7,12 @@ import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity, CollisionType } from './collision'
 import { updateCameraPosition } from './camera'
 import { updateSpeedLines } from './effects'
-import { updateScoreIndicator, updateScoreIndicatorPosition } from './ui'
+import { updateScoreIndicator, updateScoreIndicatorPosition, showGameOverlay } from './ui'
+import { finalizeTrailSegment, createTrailSegment, updateActiveTrailSegment } from './trail'
+
+// Trail state (local to this module)
+let activeTrailSegment: THREE.Mesh | null = null;
+let lastTrailPosition = new THREE.Vector3();
 
 // Handle keyboard input
 export const handleKeyDown = (
@@ -38,6 +43,20 @@ export const handleKeyDown = (
         // Rotate player
         player.rotate(rotationAngle)
 
+        // Finalize current trail segment
+        if (activeTrailSegment) {
+          finalizeTrailSegment(activeTrailSegment)
+          activeTrailSegment = null
+        }
+
+        // Store the last trail position for the new segment
+        lastTrailPosition.copy(player.object.position)
+
+        // Reduce speed when turning
+        const currentSpeed = playerStore.currentSpeed
+        const baseSpeed = useSettingsStore().baseSpeed
+        playerStore.setSpeed(Math.max(currentSpeed * (2 / 3), baseSpeed))
+
         // Emit turn event
         eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
       }
@@ -48,12 +67,16 @@ export const handleKeyDown = (
 // Update player position and game state
 export const updateGame = (
   player: any,
-  sceneObjects: any
+  sceneObjects: any,
+  deltaTime: number = 1 / 60
 ) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const settingsStore = useSettingsStore()
   const eventStore = useEventStore()
+
+  // Update game time
+  gameStore.updateGameTime(deltaTime)
 
   if (!gameStore.isPlaying || !playerStore.isMoving) {
     return
@@ -72,7 +95,9 @@ export const updateGame = (
   const accelerationRate = settingsStore.accelerationRate
 
   // Update acceleration and speed
+  let isAccelerating = false
   if (isNearWallOrTrail) {
+    isAccelerating = true
     const newSpeed = Math.min(
       playerStore.currentSpeed + accelerationRate,
       maxSpeed
@@ -80,6 +105,7 @@ export const updateGame = (
     // Update player speed
     playerStore.setSpeed(newSpeed)
   } else {
+    isAccelerating = false
     const newSpeed = Math.max(
       playerStore.currentSpeed - accelerationRate / 5,
       baseSpeed
@@ -106,7 +132,8 @@ export const updateGame = (
     return
   }
 
-  // Update trail (to be implemented)
+  // Update trail
+  updateTrail(player, sceneObjects.scene, sceneObjects.trailSegments || [])
 
   // Update visual effects
   if (sceneObjects.speedLines) {
@@ -114,7 +141,7 @@ export const updateGame = (
       sceneObjects.speedLines,
       player.object,
       playerStore.direction,
-      isNearWallOrTrail, // isAccelerating
+      isAccelerating,
       playerStore.currentSpeed,
       baseSpeed,
       maxSpeed
@@ -140,7 +167,35 @@ export const updateGame = (
   }
 
   // Increment score based on current speed
-  gameStore.incrementScore(playerStore.currentSpeed * 10)
+  gameStore.incrementScore(playerStore.currentSpeed * 10 * deltaTime)
+}
+
+// Update the player's trail
+const updateTrail = (
+  player: any,
+  scene: THREE.Scene,
+  trailSegments: THREE.Mesh[]
+) => {
+  const playerPosition = player.object.position
+  const playerDirection = usePlayerStore().direction
+
+  // If no active trail segment, create one
+  if (!activeTrailSegment) {
+    activeTrailSegment = createTrailSegment(
+      scene,
+      playerPosition.clone(),
+      playerDirection,
+      trailSegments
+    )
+    lastTrailPosition.copy(playerPosition)
+  }
+
+  // Update the active trail segment
+  updateActiveTrailSegment(
+    activeTrailSegment,
+    lastTrailPosition,
+    playerPosition.clone()
+  )
 }
 
 // End the game
@@ -153,6 +208,9 @@ export const endGame = (finalScore: number) => {
   gameStore.endGame()
   playerStore.setMoving(false)
 
+  // Show game over overlay
+  showGameOverlay()
+
   // Emit game end event
   eventStore.emit(GameEvent.GAME_END, { score: finalScore })
 }
@@ -161,6 +219,11 @@ export const endGame = (finalScore: number) => {
 export const resetGame = (player: any, sceneObjects: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
+  const eventStore = useEventStore()
+
+  // Reset trail variables
+  activeTrailSegment = null
+  lastTrailPosition = new THREE.Vector3()
 
   // Reset player position
   player.resetPosition()
@@ -177,4 +240,27 @@ export const resetGame = (player: any, sceneObjects: any) => {
       true
     )
   }
+
+  // Clear all trails
+  if (sceneObjects.trailSegments) {
+    sceneObjects.trailSegments.forEach((segment: THREE.Mesh) => {
+      if (sceneObjects.scene) {
+        sceneObjects.scene.remove(segment)
+      }
+      if (segment.geometry) {
+        segment.geometry.dispose()
+      }
+      if (segment.material) {
+        if (Array.isArray(segment.material)) {
+          segment.material.forEach((mat) => mat.dispose())
+        } else {
+          segment.material.dispose()
+        }
+      }
+    })
+    sceneObjects.trailSegments.length = 0
+  }
+
+  // Emit game start event
+  eventStore.emit(GameEvent.GAME_START, {})
 }
