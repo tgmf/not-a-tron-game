@@ -1,41 +1,41 @@
 // src/game/ui.ts
 import * as THREE from 'three'
 
-// Create the score indicator
-export const createScoreIndicator = (scene: THREE.Scene): THREE.Sprite => {
-  const texture = createScoreIndicatorTexture(0)
+// Create the speed indicator
+export const createSpeedIndicator = (scene: THREE.Scene): THREE.Sprite => {
+  const texture = createSpeedIndicatorTexture(0)
   const material = new THREE.SpriteMaterial({ map: texture })
-  const scoreIndicator = new THREE.Sprite(material)
-  scoreIndicator.scale.set(1, 1, 1)
-  scene.add(scoreIndicator)
-  return scoreIndicator
+  const speedIndicator = new THREE.Sprite(material)
+  speedIndicator.scale.set(1, 1, 1)
+  scene.add(speedIndicator)
+  return speedIndicator
 }
 
-// Update the score indicator with a new score value
-export const updateScoreIndicator = (score: number, scoreIndicator: THREE.Sprite) => {
-  if (!scoreIndicator) return
+// Update the speed indicator with a new speed value
+export const updateSpeedIndicator = (speed: number, maxSpeed: number, speedIndicator: THREE.Sprite) => {
+  if (!speedIndicator) return
 
-  const texture = createScoreIndicatorTexture(score)
-  scoreIndicator.material.map = texture
-  scoreIndicator.material.needsUpdate = true
-  if (scoreIndicator.material.map) {
-    scoreIndicator.material.map.needsUpdate = true
+  const texture = createSpeedIndicatorTexture(speed, maxSpeed)
+  speedIndicator.material.map = texture
+  speedIndicator.material.needsUpdate = true
+  if (speedIndicator.material.map) {
+    speedIndicator.material.map.needsUpdate = true
   }
 }
 
-// Update the position of the score indicator to follow the player
-export const updateScoreIndicatorPosition = (
+// Update the position of the speed indicator to follow the player
+export const updateSpeedIndicatorPosition = (
   player: THREE.Object3D,
-  scoreIndicator: THREE.Sprite
+  speedIndicator: THREE.Sprite
 ) => {
-  if (!scoreIndicator || !player) return
+  if (!speedIndicator || !player) return
 
   const offset = new THREE.Vector3(0, 2, 0)
-  scoreIndicator.position.copy(player.position.clone().add(offset))
+  speedIndicator.position.copy(player.position.clone().add(offset))
 }
 
-// Create a texture for the score indicator with the current score
-const createScoreIndicatorTexture = (score: number): THREE.Texture => {
+// Create a texture for the speed indicator with the current speed
+const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10): THREE.Texture => {
   const canvas = document.createElement('canvas')
   canvas.width = 128
   canvas.height = 64
@@ -43,9 +43,26 @@ const createScoreIndicatorTexture = (score: number): THREE.Texture => {
 
   if (context) {
     context.clearRect(0, 0, canvas.width, canvas.height)
-    context.fillStyle = '#FFF'
+
+    // Calculate speed percentage
+    const speedPercentage = Math.min(speed / maxSpeed, 1)
+
+    // Choose color based on speed
+    const r = Math.floor(255 * speedPercentage)
+    const g = Math.floor(255 * (1 - speedPercentage))
+    const b = 255
+
+    // Draw speed text
     context.font = '24px Arial'
-    context.fillText(score.toFixed(0), 10, 20)
+    context.fillStyle = `rgb(${r}, ${g}, ${b})`
+    context.fillText(`${speed.toFixed(2)}x`, 10, 20)
+
+    // Draw speed bar
+    context.fillRect(10, 30, 100 * speedPercentage, 10)
+
+    // Draw speed bar outline
+    context.strokeStyle = '#FFFFFF'
+    context.strokeRect(10, 30, 100, 10)
   }
 
   const texture = new THREE.CanvasTexture(canvas)

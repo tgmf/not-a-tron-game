@@ -7,7 +7,7 @@ import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity, CollisionType } from './collision'
 import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
-import { updateScoreIndicator, updateScoreIndicatorPosition } from './ui'
+import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
 import { finalizeTrailSegment, createTrailSegment, updateActiveTrailSegment } from './trail'
 
 // Trail state (local to this module)
@@ -154,7 +154,7 @@ export const updateGame = (
   if (collisionResult.collided) {
     // Emit collision event
     eventStore.emit(GameEvent.PLAYER_COLLISION, collisionResult)
-    endGame(gameStore.score)
+    endGame(gameStore.score, sceneObjects)
     return
   }
 
@@ -174,15 +174,17 @@ export const updateGame = (
     )
   }
 
-  // Camera is already updated above, no need to update it again
-
-  // Update score indicator
-  if (sceneObjects.scoreIndicator) {
-    updateScoreIndicatorPosition(
+  // Update speed indicator
+  if (sceneObjects.speedIndicator) {
+    updateSpeedIndicatorPosition(
       player.object,
-      sceneObjects.scoreIndicator
+      sceneObjects.speedIndicator
     )
-    updateScoreIndicator(gameStore.score, sceneObjects.scoreIndicator)
+    updateSpeedIndicator(
+      playerStore.currentSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator
+    )
   }
 
   // Increment score based on current speed
@@ -218,14 +220,24 @@ const updateTrail = (
 }
 
 // End the game
-export const endGame = (finalScore: number) => {
+export const endGame = (finalScore: number, sceneObjects?: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
+  const settingsStore = useSettingsStore()
 
   // Update game state
   gameStore.endGame()
   playerStore.setMoving(false)
+
+  // Update speed indicator one last time to show reset speed
+  if (sceneObjects && sceneObjects.speedIndicator) {
+    updateSpeedIndicator(
+      playerStore.currentSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator
+    )
+  }
 
   // Emit game end event
   eventStore.emit(GameEvent.GAME_END, { score: finalScore })
@@ -236,6 +248,7 @@ export const resetGame = (player: any, sceneObjects: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
+  const settingsStore = useSettingsStore()
 
   // Reset trail variables
   activeTrailSegment = null
@@ -275,6 +288,15 @@ export const resetGame = (player: any, sceneObjects: any) => {
       }
     })
     sceneObjects.trailSegments.length = 0
+  }
+
+  // Reset speed indicator
+  if (sceneObjects.speedIndicator) {
+    updateSpeedIndicator(
+      playerStore.currentSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator
+    )
   }
 
   // Emit game start event

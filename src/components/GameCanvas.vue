@@ -18,6 +18,7 @@ import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
+import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
 // Import without creating the overlay
@@ -62,7 +63,27 @@ export default defineComponent({
             // Apply game speed multiplier from settings
             const scaledDelta = delta * settingsStore.gameSpeed;
 
-            // Update game state
+            // ALWAYS update camera, even when game is over
+            if (sceneObjects.value.camera && sceneObjects.value.player) {
+                // Use orbiting camera when player is not moving OR when game is over
+                if (!playerStore.isMoving || !gameStore.isPlaying) {
+                    updateOrbitingCamera(
+                        sceneObjects.value.camera,
+                        sceneObjects.value.player.object,
+                        5,  // orbit radius
+                        0.001  // orbit speed
+                    );
+                } else {
+                    // Use following camera when player is moving and game is playing
+                    updateCameraPosition(
+                        sceneObjects.value.camera,
+                        sceneObjects.value.player.object,
+                        playerStore.isMoving
+                    );
+                }
+            }
+
+            // Update game state only if playing
             if (gameStore.isPlaying) {
                 // Update regular game logic
                 updateGame(sceneObjects.value.player, sceneObjects.value, scaledDelta);

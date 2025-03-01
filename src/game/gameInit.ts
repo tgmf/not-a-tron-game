@@ -1,10 +1,11 @@
-// src/game/gameInit.ts
+// src/game/gameInit.ts - Updated for fixed OOP trail system
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import Player from './player';
 import { createWallMaterial } from '../materials/gameMaterials';
-import { createScoreIndicator } from './ui';
+import { createSpeedIndicator } from './ui';
 import { useEventStore, GameEvent } from '../stores/eventStore';
+import { createTrailManager, TrailManager } from './trail';
 
 // Scene elements
 let scene: THREE.Scene;
@@ -13,9 +14,9 @@ let renderer: THREE.WebGLRenderer;
 let player: Player;
 let gridHelper: THREE.GridHelper;
 let speedLines: THREE.LineSegments;
-const trailSegments: THREE.Mesh[] = [];
+let trailManager: TrailManager;
 let walls: THREE.Object3D[] = [];
-let scoreIndicator: THREE.Sprite | null = null;
+let speedIndicator: THREE.Sprite | null = null;
 
 export const initThree = () => {
     // Initialize scene
@@ -25,14 +26,15 @@ export const initThree = () => {
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 
     // Initialize renderer
-    renderer = new THREE.WebGLRenderer();
+    renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
     document.getElementById('game-canvas')?.appendChild(renderer.domElement);
 
     // Add lighting
-    const ambientLight = new THREE.AmbientLight(0xff4040);
+    const ambientLight = new THREE.AmbientLight(0xff4040, 0.5);
     scene.add(ambientLight);
-    const directionalLight = new THREE.DirectionalLight(0xff4040, 0.5);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
     directionalLight.position.set(1, 1, 1);
     scene.add(directionalLight);
 
@@ -55,7 +57,10 @@ export const initThree = () => {
     scene.add(speedLines);
 
     // Create score indicator
-    scoreIndicator = createScoreIndicator(scene);
+    speedIndicator = createSpeedIndicator(scene);
+
+    // Initialize trail manager
+    trailManager = createTrailManager(scene);
 
     // Get event store and emit game start event
     try {
@@ -77,9 +82,9 @@ export const initThree = () => {
         renderer,
         player,
         speedLines,
-        trailSegments,
+        trailManager,
         walls,
-        scoreIndicator
+        speedIndicator
     };
 };
 
@@ -151,8 +156,8 @@ export const getSceneObjects = () => {
         renderer,
         player,
         speedLines,
-        trailSegments,
+        trailManager,
         walls,
-        scoreIndicator
+        speedIndicator
     };
 };

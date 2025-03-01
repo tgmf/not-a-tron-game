@@ -1,177 +1,296 @@
+// src/game/trail.ts - Fixed OOP solution with corrected orientation
+
 import * as THREE from 'three'
-import { useGameStore } from '../stores/gameStore'
 import { createTrailMaterials } from '../materials/gameMaterials'
 
 // Trail constants
-const trailHeight = 1
+const TRAIL_HEIGHT = 1.0
+const TRAIL_WIDTH = 0.5
+const TRAIL_OFFSET_Y = TRAIL_HEIGHT / 2
+const OVERLAP_AMOUNT = 0
 
-// Create trail materials
-let activeSegmentMaterial: THREE.ShaderMaterial
-let inactiveSegmentMaterial: THREE.ShaderMaterial
-let glowMaterial: THREE.ShaderMaterial
+// Unified trail materials
+let trailMaterials: {
+    active: THREE.ShaderMaterial,
+    inactive: THREE.ShaderMaterial,
+    glow: THREE.ShaderMaterial
+} | null = null
 
-// Initialize trail materials
+/**
+ * Initialize trail materials with the specified color
+ */
 export const initTrailMaterials = (playerColor: THREE.Color) => {
     const materials = createTrailMaterials(playerColor)
-    activeSegmentMaterial = materials.activeSegmentMaterial
-    inactiveSegmentMaterial = materials.inactiveSegmentMaterial
-    glowMaterial = materials.glowMaterial
 
-    return materials
+    trailMaterials = {
+        active: materials.activeSegmentMaterial,
+        inactive: materials.inactiveSegmentMaterial,
+        glow: materials.glowMaterial
+    }
+
+    return trailMaterials
 }
 
-// Create a new trail segment when player changes direction
-export const createTrailSegment = (
-    scene: THREE.Scene,
-    position: THREE.Vector3,
-    direction: THREE.Vector3,
-    trailSegments: THREE.Mesh[]
-) => {
-    // Check if materials are initialized
-    if (!activeSegmentMaterial) {
-        // Initialize with default color if not already initialized
-        const defaultColor = new THREE.Color(0xff00ff) // Pink/Purple default
-        initTrailMaterials(defaultColor)
-    }
+/**
+ * Main trail segment class to simplify trail management
+ */
+export class TrailSegment {
+    mesh: THREE.Mesh
+    startPoint: THREE.Vector3
+    endPoint: THREE.Vector3
+    direction: THREE.Vector3
+    isActive: boolean
 
-    // Create trail segment geometry
-    const segmentGeometry = new THREE.PlaneGeometry(1, trailHeight)
-
-    // Clone materials to avoid sharing materials between segments
-    const segmentMaterial = activeSegmentMaterial.clone()
-    const segment = new THREE.Mesh(segmentGeometry, segmentMaterial)
-
-    // Make sure the segment is added to the scene
-    if (scene) {
-        scene.add(segment)
-    } else {
-        console.error("Scene is undefined, cannot add trail segment")
-        return segment
-    }
-
-    // Position the segment
-    segment.position.copy(position)
-    segment.position.y = trailHeight / 2
-
-    // Orient the segment - using a safe approach to avoid undefined errors
-    if (direction && direction.clone) {
-        const lookAtPosition = position.clone().add(direction)
-        segment.lookAt(lookAtPosition)
-        segment.rotateY(Math.PI / 2)
-    } else {
-        // Default orientation if direction is invalid
-        console.warn("Invalid direction for trail segment", direction)
-        segment.rotation.y = Math.PI / 2
-    }
-
-    // Add to array of segments
-    trailSegments.push(segment)
-
-    return segment
-}
-
-// Update the active trail segment
-export const updateActiveTrailSegment = (
-    activeSegment: THREE.Mesh,
-    startPosition: THREE.Vector3,
-    currentPosition: THREE.Vector3
-) => {
-    // Safety check
-    if (!activeSegment || !startPosition || !currentPosition) {
-        console.warn("Cannot update trail segment with undefined values", {
-            activeSegment, startPosition, currentPosition
-        })
-        return
-    }
-
-    // Calculate trail length
-    const trailLength = currentPosition.distanceTo(startPosition)
-
-    // Update segment scale to match trail length
-    activeSegment.scale.x = trailLength
-
-    // Position the segment at the midpoint between start and current position
-    const midPoint = new THREE.Vector3().addVectors(currentPosition, startPosition).multiplyScalar(0.5)
-    activeSegment.position.copy(midPoint)
-    activeSegment.position.y = trailHeight / 2
-
-    // Orient the segment to match the trail direction
-    const movementDirection = new THREE.Vector3().subVectors(currentPosition, startPosition)
-
-    // Only normalize if the vector has length
-    if (movementDirection.lengthSq() > 0) {
-        movementDirection.normalize()
-        activeSegment.lookAt(activeSegment.position.clone().add(movementDirection))
-        activeSegment.rotateY(Math.PI / 2)
-    }
-
-    // Update trail length in shader
-    const material = activeSegment.material as THREE.ShaderMaterial
-    if (material && material.uniforms && material.uniforms.trailLength) {
-        material.uniforms.trailLength.value = trailLength
-    }
-}
-
-// Complete the current trail segment and start a new one
-export const finalizeTrailSegment = (
-    activeSegment: THREE.Mesh
-) => {
-    if (!activeSegment || !inactiveSegmentMaterial) {
-        console.warn("Cannot finalize trail segment", {
-            hasSegment: !!activeSegment,
-            hasMaterial: !!inactiveSegmentMaterial
-        })
-        return
-    }
-
-    // Change material to inactive
-    activeSegment.material = inactiveSegmentMaterial.clone()
-}
-
-// Update trail animation (glow effect, etc.)
-export const updateTrailEffects = (
-    trailSegments: THREE.Mesh[],
-    time: number
-) => {
-    if (!trailSegments) return
-
-    // Update time uniform for all trail segments that have glow effect
-    trailSegments.forEach(segment => {
-        if (!segment) return
-
-        const material = segment.material as THREE.ShaderMaterial
-        if (material && material.uniforms && material.uniforms.time) {
-            material.uniforms.time.value = time
+    constructor(
+        scene: THREE.Scene,
+        startPoint: THREE.Vector3,
+        direction: THREE.Vector3
+    ) {
+        // Ensure materials are initialized
+        if (!trailMaterials) {
+            initTrailMaterials(new THREE.Color(0xff00ff))
         }
-    })
-}
 
-// Clear all trail segments
-export const clearTrails = (
-    scene: THREE.Scene,
-    trailSegments: THREE.Mesh[]
-) => {
-    if (!scene || !trailSegments) return
+        // Store initial values
+        this.startPoint = startPoint.clone()
+        this.endPoint = startPoint.clone()
+        this.direction = direction.clone().normalize()
+        this.isActive = true
 
-    // Remove all trail segments from the scene
-    trailSegments.forEach(segment => {
-        if (!segment) return
+        // Create mesh with active material
+        const geometry = new THREE.PlaneGeometry(1, TRAIL_HEIGHT)
+        this.mesh = new THREE.Mesh(geometry, trailMaterials!.active.clone())
 
-        scene.remove(segment)
-        if (segment.geometry) {
-            segment.geometry.dispose()
-        }
-        if (segment.material) {
-            if (Array.isArray(segment.material)) {
-                segment.material.forEach(material => {
-                    if (material) material.dispose()
-                })
-            } else {
-                segment.material.dispose()
+        // Initial positioning - will be updated immediately
+        this.mesh.position.copy(startPoint)
+        this.mesh.position.y = TRAIL_OFFSET_Y
+
+        // Add to scene
+        scene.add(this.mesh)
+
+        // Initialize with zero length
+        this.updateGeometry()
+    }
+
+    /**
+     * Update the trail segment to extend to the current position
+     */
+    update(currentPosition: THREE.Vector3): void {
+        if (!this.isActive) return
+
+        // Update endpoint
+        this.endPoint.copy(currentPosition)
+
+        // Update geometry to reflect new length
+        this.updateGeometry()
+    }
+
+    /**
+     * Extend this segment slightly past its endpoint
+     * Used to ensure overlap at corners
+     */
+    extendEnd(amount: number = OVERLAP_AMOUNT): void {
+        if (!this.isActive) return
+
+        // Extend the endpoint in the current direction
+        const extension = this.direction.clone().multiplyScalar(amount)
+        this.endPoint.add(extension)
+
+        // Update geometry
+        this.updateGeometry()
+    }
+
+    /**
+     * Extend this segment slightly before its start point
+     * Used to ensure overlap at corners
+     */
+    extendStart(amount: number = OVERLAP_AMOUNT): void {
+        if (!this.isActive) return
+
+        // Extend the start point backward
+        const extension = this.direction.clone().multiplyScalar(-amount)
+        this.startPoint.add(extension)
+
+        // Update geometry and position
+        this.updateGeometry()
+    }
+
+    /**
+     * Make this segment inactive (finalize it)
+     */
+    finalize(): void {
+        if (!this.isActive) return
+
+        // Mark as inactive
+        this.isActive = false
+
+        // Change material
+        this.mesh.material = trailMaterials!.inactive.clone()
+
+        // Make one final geometry update
+        this.updateGeometry()
+    }
+
+    /**
+     * Update the geometry to match current start and end points
+     */
+    private updateGeometry(): void {
+        // Calculate length
+        const length = this.startPoint.distanceTo(this.endPoint)
+
+        // Only update if we have a valid length
+        if (length > 0) {
+            // Set scale to match length
+            this.mesh.scale.x = length
+
+            // Position at the midpoint between start and end
+            const midpoint = new THREE.Vector3()
+                .addVectors(this.startPoint, this.endPoint)
+                .multiplyScalar(0.5)
+
+            this.mesh.position.copy(midpoint)
+            this.mesh.position.y = TRAIL_OFFSET_Y
+
+            // Calculate orientation - FIXED to correctly align with direction
+            // We need to point the plane along the direction vector
+            if (this.direction.length() > 0) {
+                // Create a quaternion that rotates from the default plane orientation to our desired direction
+                // The default orientation of a PlaneGeometry is facing the z-axis
+
+                // 1. Get direction from start to end
+                const segmentDir = new THREE.Vector3().subVectors(this.endPoint, this.startPoint).normalize();
+
+                // 2. Create a rotation that aligns the default z-direction with our segment direction
+                this.mesh.lookAt(this.mesh.position.clone().add(segmentDir));
+
+                // 3. Add 90 degrees Y rotation to make the plane perpendicular to movement
+                this.mesh.rotateY(Math.PI / 2);
+            }
+
+            // Update material uniforms
+            const material = this.mesh.material as THREE.ShaderMaterial
+            if (material.uniforms && material.uniforms.trailLength) {
+                material.uniforms.trailLength.value = length
             }
         }
-    })
+    }
 
-    // Clear the array
-    trailSegments.length = 0
+    /**
+     * Dispose of this segment's resources
+     */
+    dispose(scene: THREE.Scene): void {
+        scene.remove(this.mesh)
+
+        if (this.mesh.geometry) {
+            this.mesh.geometry.dispose()
+        }
+
+        if (this.mesh.material) {
+            if (Array.isArray(this.mesh.material)) {
+                this.mesh.material.forEach(material => material.dispose())
+            } else {
+                this.mesh.material.dispose()
+            }
+        }
+    }
+}
+
+/**
+ * Trail Manager to handle all trail segments
+ */
+export class TrailManager {
+    segments: TrailSegment[] = []
+    activeSegment: TrailSegment | null = null
+    scene: THREE.Scene
+
+    constructor(scene: THREE.Scene) {
+        this.scene = scene
+    }
+
+    /**
+     * Start a new trail from the given position
+     */
+    startTrail(position: THREE.Vector3, direction: THREE.Vector3): void {
+        // Finalize any existing active segment
+        if (this.activeSegment) {
+            this.activeSegment.extendEnd()
+            this.activeSegment.finalize()
+        }
+
+        // Create a new segment
+        this.activeSegment = new TrailSegment(this.scene, position, direction)
+
+        // Extend backwards slightly to ensure overlap
+        this.activeSegment.extendStart()
+
+        // Add to segment list
+        this.segments.push(this.activeSegment)
+    }
+
+    /**
+     * Update the active trail segment to the current position
+     */
+    updateTrail(position: THREE.Vector3): void {
+        if (this.activeSegment) {
+            this.activeSegment.update(position)
+        }
+    }
+
+    /**
+     * Create a turn in the trail (end current segment and start a new one)
+     */
+    createTurn(position: THREE.Vector3, newDirection: THREE.Vector3): void {
+        // Extend and finalize the current segment
+        if (this.activeSegment) {
+            this.activeSegment.extendEnd()
+            this.activeSegment.finalize()
+        }
+
+        // Start a new segment with the new direction
+        this.activeSegment = new TrailSegment(this.scene, position, newDirection)
+
+        // Extend backwards to ensure overlap
+        this.activeSegment.extendStart()
+
+        // Add to segment list
+        this.segments.push(this.activeSegment)
+    }
+
+    /**
+     * Update all segments' animations
+     */
+    updateEffects(time: number): void {
+        for (const segment of this.segments) {
+            const material = segment.mesh.material as THREE.ShaderMaterial
+            if (material.uniforms && material.uniforms.time) {
+                material.uniforms.time.value = time
+            }
+        }
+    }
+
+    /**
+     * Clear all trail segments
+     */
+    clearTrail(): void {
+        // Dispose of all segments
+        for (const segment of this.segments) {
+            segment.dispose(this.scene)
+        }
+
+        // Clear arrays
+        this.segments = []
+        this.activeSegment = null
+    }
+
+    /**
+     * Get all segment meshes for collision detection
+     */
+    getTrailMeshes(): THREE.Mesh[] {
+        return this.segments.map(segment => segment.mesh)
+    }
+}
+
+// Export a function to create a new trail manager
+export const createTrailManager = (scene: THREE.Scene): TrailManager => {
+    return new TrailManager(scene)
 }
