@@ -38,15 +38,27 @@ export const updateCameraPosition = (
   camera.lookAt(lookAtPosition)
 }
 
+let orbitAngle = 0;
+
 export const updateOrbitingCamera = (
   camera: THREE.PerspectiveCamera,
   player: THREE.Object3D,
-  orbitRadius: number = 10,
-  orbitSpeed: number = 0.01
+  orbitRadius: number = 5,
+  orbitSpeed: number = 0.001,
+  orbitHeight: number = 4
 ) => {
-  const time = Date.now() * orbitSpeed
-  const x = player.position.x + orbitRadius * Math.cos(time)
-  const z = player.position.z + orbitRadius * Math.sin(time)
-  camera.position.set(x, player.position.y + 5, z)
-  camera.lookAt(player.position)
+  // Increment the orbit angle
+  orbitAngle += orbitSpeed;
+
+  // Calculate the camera position on a circle around the player
+  const x = player.position.x + orbitRadius * Math.cos(orbitAngle);
+  const z = player.position.z + orbitRadius * Math.sin(orbitAngle);
+
+  // Set the camera position with the height offset
+  camera.position.set(x, player.position.y + orbitHeight, z);
+
+  // Always look at the player
+  camera.lookAt(player.position);
+
+  return orbitAngle;
 }

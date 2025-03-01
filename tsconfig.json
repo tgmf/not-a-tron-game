@@ -12,6 +12,9 @@
     "moduleResolution": "node",
     "paths": {
       "three": ["./node_modules/@types/three"]
-    }
+    },
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true
   }
 }

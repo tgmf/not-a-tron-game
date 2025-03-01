@@ -30,6 +30,8 @@ export default class Player {
   }
 
   setModel(model: THREE.Object3D) {
+    if (!model) return;
+
     this.model = model
     this.model.rotation.y = Math.PI
     this.object.add(this.model)
@@ -39,9 +41,13 @@ export default class Player {
     this.object.rotateY(angle)
     this.direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle)
 
-    // Update player store
-    const playerStore = usePlayerStore()
-    playerStore.updateDirection(this.direction)
+    // Try to update player store
+    try {
+      const playerStore = usePlayerStore()
+      playerStore.updateDirection(this.direction)
+    } catch (error) {
+      console.warn("Failed to update player store direction", error)
+    }
 
     // If model exists, ensure it maintains the correct orientation
     if (this.model) {
@@ -50,16 +56,26 @@ export default class Player {
   }
 
   updatePosition(speed: number) {
-    // Calculate new position
-    this.object.position.add(this.direction.clone().multiplyScalar(speed))
+    if (speed === undefined || isNaN(speed)) {
+      console.warn("Invalid speed value:", speed)
+      speed = 0.1 // Default safe speed
+    }
 
-    // Update player store with new position
-    const playerStore = usePlayerStore()
-    playerStore.updatePosition({
-      x: this.object.position.x,
-      y: this.object.position.y,
-      z: this.object.position.z
-    })
+    // Calculate new position
+    const movement = this.direction.clone().multiplyScalar(speed)
+    this.object.position.add(movement)
+
+    // Try to update player store with new position
+    try {
+      const playerStore = usePlayerStore()
+      playerStore.updatePosition({
+        x: this.object.position.x,
+        y: this.object.position.y,
+        z: this.object.position.z
+      })
+    } catch (error) {
+      console.warn("Failed to update player store position", error)
+    }
 
     // Update collider
     this.updateCollider()
@@ -70,7 +86,7 @@ export default class Player {
   }
 
   resetPosition() {
-    this.object.position.set(0, 0.5, 0)
+    this.object.position.set(0, 0, 0)
     this.object.rotation.set(0, 0, 0)
     this.direction.set(0, 0, 1)
 
@@ -78,19 +94,33 @@ export default class Player {
       this.model.rotation.y = Math.PI
     }
 
-    // Update player store
-    const playerStore = usePlayerStore()
-    playerStore.resetPlayer()
+    // Try to update player store
+    try {
+      const playerStore = usePlayerStore()
+      playerStore.resetPlayer()
+    } catch (error) {
+      console.warn("Failed to reset player store", error)
+    }
 
     // Update collider
     this.updateCollider()
   }
 
   loadModel(path: string) {
+    if (!path) {
+      console.warn("No model path provided")
+      return
+    }
+
     const loader = new GLTFLoader()
     loader.load(
       path,
       (gltf) => {
+        if (!gltf || !gltf.scene) {
+          console.error("Failed to load model:", path)
+          return
+        }
+
         const model = gltf.scene
         model.scale.set(0.075, 0.075, 0.075)
         this.setModel(model)
@@ -106,6 +136,10 @@ export default class Player {
 
   // Get the current forward position (used for camera and trails)
   getForwardPosition(distance: number = 1): THREE.Vector3 {
+    if (distance === undefined || isNaN(distance)) {
+      distance = 1
+    }
+
     return this.object.position.clone().add(
       this.direction.clone().multiplyScalar(distance)
     )

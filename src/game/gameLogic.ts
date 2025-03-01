@@ -5,9 +5,9 @@ import { usePlayerStore } from '../stores/playerStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity, CollisionType } from './collision'
-import { updateCameraPosition } from './camera'
+import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
-import { updateScoreIndicator, updateScoreIndicatorPosition, showGameOverlay } from './ui'
+import { updateScoreIndicator, updateScoreIndicatorPosition } from './ui'
 import { finalizeTrailSegment, createTrailSegment, updateActiveTrailSegment } from './trail'
 
 // Trail state (local to this module)
@@ -78,7 +78,33 @@ export const updateGame = (
   // Update game time
   gameStore.updateGameTime(deltaTime)
 
-  if (!gameStore.isPlaying || !playerStore.isMoving) {
+  // Always update camera, even when game is over
+  if (sceneObjects.camera) {
+    // Use orbiting camera when player is not moving OR when game is over
+    if (!playerStore.isMoving || !gameStore.isPlaying) {
+      updateOrbitingCamera(
+        sceneObjects.camera,
+        player.object,
+        5, // orbit radius
+        0.001 // orbit speed
+      );
+    } else {
+      // Use following camera when player is moving and game is playing
+      updateCameraPosition(
+        sceneObjects.camera,
+        player.object,
+        playerStore.isMoving
+      );
+    }
+  }
+
+  // If not playing, don't update anything else beyond this point
+  if (!gameStore.isPlaying) {
+    return
+  }
+
+  // If not moving, don't update player position
+  if (!playerStore.isMoving) {
     return
   }
 
@@ -148,14 +174,7 @@ export const updateGame = (
     )
   }
 
-  // Update camera based on movement state
-  if (sceneObjects.camera) {
-    updateCameraPosition(
-      sceneObjects.camera,
-      player.object,
-      playerStore.isMoving
-    )
-  }
+  // Camera is already updated above, no need to update it again
 
   // Update score indicator
   if (sceneObjects.scoreIndicator) {
@@ -207,9 +226,6 @@ export const endGame = (finalScore: number) => {
   // Update game state
   gameStore.endGame()
   playerStore.setMoving(false)
-
-  // Show game over overlay
-  showGameOverlay()
 
   // Emit game end event
   eventStore.emit(GameEvent.GAME_END, { score: finalScore })

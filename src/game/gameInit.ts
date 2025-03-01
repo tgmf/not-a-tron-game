@@ -4,8 +4,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import Player from './player';
 import { createWallMaterial } from '../materials/gameMaterials';
 import { createScoreIndicator } from './ui';
-import { useGameStore } from '../stores/gameStore';
-import { usePlayerStore } from '../stores/playerStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 
 // Scene elements
@@ -20,10 +18,6 @@ let walls: THREE.Object3D[] = [];
 let scoreIndicator: THREE.Sprite | null = null;
 
 export const initThree = () => {
-    const gameStore = useGameStore();
-    const playerStore = usePlayerStore();
-    const eventStore = useEventStore();
-
     // Initialize scene
     scene = new THREE.Scene();
 
@@ -63,11 +57,18 @@ export const initThree = () => {
     // Create score indicator
     scoreIndicator = createScoreIndicator(scene);
 
-    // Event: Game Start
-    eventStore.emit(GameEvent.GAME_START, {
-        gridSize,
-        scene: scene
-    });
+    // Get event store and emit game start event
+    try {
+        const eventStore = useEventStore();
+
+        // Event: Game Start
+        eventStore.emit(GameEvent.GAME_START, {
+            gridSize,
+            scene: scene
+        });
+    } catch (error) {
+        console.warn("Event store not available yet, game start event will not be emitted");
+    }
 
     // Return objects that may be needed elsewhere
     return {
@@ -133,17 +134,6 @@ export const handleResize = () => {
 
 // Animation loop
 export const animate = () => {
-    const playerStore = usePlayerStore();
-
-    // Update player model position from player store
-    if (player && playerStore.position) {
-        player.object.position.set(
-            playerStore.position.x,
-            playerStore.position.y,
-            playerStore.position.z
-        );
-    }
-
     // Render the scene
     if (scene && camera && renderer) {
         renderer.render(scene, camera);

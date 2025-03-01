@@ -12,7 +12,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
 import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
@@ -20,6 +20,8 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
+// Import without creating the overlay
+// import { createGameOverlay } from '../game/ui';
 
 export default defineComponent({
     name: 'GameCanvas',
@@ -62,6 +64,7 @@ export default defineComponent({
 
             // Update game state
             if (gameStore.isPlaying) {
+                // Update regular game logic
                 updateGame(sceneObjects.value.player, sceneObjects.value, scaledDelta);
             }
 
@@ -76,6 +79,9 @@ export default defineComponent({
 
             // Start animation loop
             animate();
+
+            // Don't create the overlay
+            // createGameOverlay();
 
             // Start game logic loop with timing
             lastTime = performance.now();

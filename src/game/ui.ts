@@ -1,5 +1,5 @@
+// src/game/ui.ts
 import * as THREE from 'three'
-import { useGameStore } from '../stores/gameStore'
 
 // Create the score indicator
 export const createScoreIndicator = (scene: THREE.Scene): THREE.Sprite => {
@@ -52,61 +52,5 @@ const createScoreIndicatorTexture = (score: number): THREE.Texture => {
   return texture
 }
 
-// Create a game overlay for menus, game over screen, etc.
-export const createGameOverlay = () => {
-  const gameStore = useGameStore()
-
-  // Create overlay elements (will be implemented with HTML/CSS)
-  const overlay = document.createElement('div')
-  overlay.style.position = 'absolute'
-  overlay.style.top = '0'
-  overlay.style.left = '0'
-  overlay.style.width = '100%'
-  overlay.style.height = '100%'
-  overlay.style.display = 'flex'
-  overlay.style.flexDirection = 'column'
-  overlay.style.justifyContent = 'center'
-  overlay.style.alignItems = 'center'
-  overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.5)'
-  overlay.style.color = 'white'
-  overlay.style.fontFamily = 'Arial, sans-serif'
-  overlay.style.fontSize = '24px'
-  overlay.style.display = 'none'
-
-  // Score display
-  const scoreElement = document.createElement('div')
-  scoreElement.id = 'score-display'
-  scoreElement.textContent = `Score: ${gameStore.currentScore}`
-  overlay.appendChild(scoreElement)
-
-  // Restart button
-  const restartButton = document.createElement('button')
-  restartButton.textContent = 'Restart Game'
-  restartButton.style.margin = '20px'
-  restartButton.style.padding = '10px 20px'
-  restartButton.style.fontSize = '18px'
-  restartButton.style.cursor = 'pointer'
-  restartButton.addEventListener('click', () => {
-    gameStore.resetGame()
-    hideGameOverlay()
-  })
-  overlay.appendChild(restartButton)
-
-  // Add to DOM
-  document.body.appendChild(overlay)
-
-  return {
-    showGameOverlay: () => {
-      scoreElement.textContent = `Final Score: ${gameStore.currentScore}`
-      overlay.style.display = 'flex'
-    },
-    hideGameOverlay: () => {
-      overlay.style.display = 'none'
-    },
-    updateScore: (score: number) => {
-      scoreElement.textContent = `Score: ${score}`
-    }
-  }
-}
-
-export const { showGameOverlay, hideGameOverlay, updateScore } = createGameOverlay()
+// Note: All game over overlay functionality has been removed
+// The game over screen is now handled by the GameCanvas.vue component
