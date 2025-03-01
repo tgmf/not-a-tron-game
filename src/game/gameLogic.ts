@@ -1,4 +1,4 @@
-// src/game/gameLogic.ts - Updated for fixed OOP trail system
+// src/game/gameLogic.ts
 import * as THREE from 'three'
 import { useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
@@ -7,11 +7,8 @@ import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity, CollisionType } from './collision'
 import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
-import { updateScoreIndicator, updateScoreIndicatorPosition } from './ui'
+import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
 import { TrailManager } from './trail'
-
-// Game time tracking for effects
-let gameTime = 0
 
 // Handle keyboard input
 export const handleKeyDown = (
@@ -23,20 +20,14 @@ export const handleKeyDown = (
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
 
-  // Get trail manager from scene objects
-  const trailManager = sceneObjects.trailManager as TrailManager
-
   switch (event.code) {
     case 'Space':
       // Toggle movement
       playerStore.setMoving(!playerStore.isMoving)
 
-      // If starting to move, initialize trail
-      if (playerStore.isMoving && gameStore.isPlaying) {
-        trailManager.startTrail(
-          player.object.position.clone(),
-          playerStore.direction
-        )
+      // Show/hide speed indicator based on movement state
+      if (sceneObjects.speedIndicator) {
+        sceneObjects.speedIndicator.visible = playerStore.isMoving;
       }
 
       eventStore.emit(
@@ -54,11 +45,13 @@ export const handleKeyDown = (
         // Rotate player
         player.rotate(rotationAngle)
 
-        // Create a turn in the trail with new direction
-        trailManager.createTurn(
-          player.object.position.clone(),
-          playerStore.direction
-        )
+        // Create a turn in the trail using the TrailManager
+        if (sceneObjects.trailManager) {
+          sceneObjects.trailManager.createTurn(
+            player.object.position.clone(),
+            playerStore.direction
+          )
+        }
 
         // Reduce speed when turning
         const currentSpeed = playerStore.currentSpeed
@@ -83,12 +76,8 @@ export const updateGame = (
   const settingsStore = useSettingsStore()
   const eventStore = useEventStore()
 
-  // Get trail manager from scene objects
-  const trailManager = sceneObjects.trailManager as TrailManager
-
   // Update game time
   gameStore.updateGameTime(deltaTime)
-  gameTime += deltaTime
 
   // Always update camera, even when game is over
   if (sceneObjects.camera) {
@@ -99,20 +88,15 @@ export const updateGame = (
         player.object,
         5, // orbit radius
         0.001 // orbit speed
-      )
+      );
     } else {
       // Use following camera when player is moving and game is playing
       updateCameraPosition(
         sceneObjects.camera,
         player.object,
         playerStore.isMoving
-      )
+      );
     }
-  }
-
-  // Update trail effects (animations)
-  if (trailManager) {
-    trailManager.updateEffects(gameTime)
   }
 
   // If not playing, don't update anything else beyond this point
@@ -126,7 +110,9 @@ export const updateGame = (
   }
 
   // Get trail meshes for collision detection
-  const trailMeshes = trailManager ? trailManager.getTrailMeshes() : []
+  const trailMeshes = sceneObjects.trailManager
+    ? sceneObjects.trailManager.getTrailMeshes()
+    : [];
 
   // Check proximity to walls or trails for speed boost
   const isNearWallOrTrail = checkProximity(
@@ -163,9 +149,6 @@ export const updateGame = (
   // Update player position
   player.updatePosition(playerStore.currentSpeed)
 
-  // Update trail position to follow player
-  trailManager.updateTrail(player.object.position.clone())
-
   // Check for collisions
   const collisionResult = checkCollision(
     player.object,
@@ -177,8 +160,16 @@ export const updateGame = (
   if (collisionResult.collided) {
     // Emit collision event
     eventStore.emit(GameEvent.PLAYER_COLLISION, collisionResult)
-    endGame(gameStore.score)
+    endGame(gameStore.score, sceneObjects)
     return
+  }
+
+  // Update trail using TrailManager
+  updateTrail(player, sceneObjects)
+
+  // Update trail effects animation
+  if (sceneObjects.trailManager) {
+    sceneObjects.trailManager.updateEffects(gameStore.gameTime);
   }
 
   // Update visual effects
@@ -194,31 +185,75 @@ export const updateGame = (
     )
   }
 
-  // Update score indicator
-  if (sceneObjects.scoreIndicator) {
-    updateScoreIndicatorPosition(
+  // Update speed indicator
+  if (sceneObjects.speedIndicator) {
+    // Only show speed indicator when player is moving
+    sceneObjects.speedIndicator.visible = playerStore.isMoving;
+
+    updateSpeedIndicatorPosition(
       player.object,
-      sceneObjects.scoreIndicator
+      sceneObjects.speedIndicator
     )
-    updateScoreIndicator(gameStore.score, sceneObjects.scoreIndicator)
+    updateSpeedIndicator(
+      playerStore.currentSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator,
+      false // Not showing max speed during gameplay
+    )
   }
 
   // Increment score based on current speed
   gameStore.incrementScore(playerStore.currentSpeed * 10 * deltaTime)
 }
 
+// Update the player's trail using TrailManager
+const updateTrail = (
+  player: any,
+  sceneObjects: any
+) => {
+  if (!sceneObjects.trailManager) return;
+
+  const trailManager = sceneObjects.trailManager;
+  const playerPosition = player.object.position.clone();
+  const playerDirection = usePlayerStore().direction;
+
+  // If this is the first update, start a new trail
+  if (trailManager.activeSegment === null) {
+    trailManager.startTrail(playerPosition, playerDirection);
+  } else {
+    // Update the existing trail
+    trailManager.updateTrail(playerPosition);
+  }
+}
+
 // End the game
-export const endGame = (finalScore: number) => {
+export const endGame = (finalScore: number, sceneObjects: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
+  const settingsStore = useSettingsStore()
 
   // Update game state
   gameStore.endGame()
   playerStore.setMoving(false)
 
+  // Update speed indicator to show max speed achieved
+  if (sceneObjects && sceneObjects.speedIndicator) {
+    // Keep the speed indicator visible on game over
+    sceneObjects.speedIndicator.visible = true;
+    updateSpeedIndicator(
+      playerStore.maxSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator,
+      true // Show as max speed
+    )
+  }
+
   // Emit game end event
-  eventStore.emit(GameEvent.GAME_END, { score: finalScore })
+  eventStore.emit(GameEvent.GAME_END, {
+    score: finalScore,
+    maxSpeed: playerStore.maxSpeed
+  })
 }
 
 // Reset the game state for a new game
@@ -226,12 +261,7 @@ export const resetGame = (player: any, sceneObjects: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
-
-  // Get trail manager from scene objects
-  const trailManager = sceneObjects.trailManager as TrailManager
-
-  // Reset game time
-  gameTime = 0
+  const settingsStore = useSettingsStore()
 
   // Reset player position
   player.resetPosition()
@@ -249,9 +279,21 @@ export const resetGame = (player: any, sceneObjects: any) => {
     )
   }
 
-  // Clear all trails
-  if (trailManager) {
-    trailManager.clearTrail()
+  // Clear all trails using the TrailManager
+  if (sceneObjects.trailManager) {
+    sceneObjects.trailManager.clearTrail();
+  }
+
+  // Reset speed indicator with visibility based on player movement
+  if (sceneObjects.speedIndicator) {
+    // Set visibility based on initial player movement state
+    sceneObjects.speedIndicator.visible = playerStore.isMoving;
+    updateSpeedIndicator(
+      playerStore.currentSpeed,
+      settingsStore.maxSpeed,
+      sceneObjects.speedIndicator,
+      false // Not showing max speed
+    )
   }
 
   // Emit game start event

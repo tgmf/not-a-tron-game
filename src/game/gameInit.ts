@@ -1,6 +1,5 @@
 // src/game/gameInit.ts - Updated for fixed OOP trail system
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import Player from './player';
 import { createWallMaterial } from '../materials/gameMaterials';
 import { createSpeedIndicator } from './ui';

@@ -4,6 +4,7 @@
         <div v-if="gameStore.isGameOver" class="game-over">
             <h2>Game Over!</h2>
             <p>Your score: {{ Math.floor(gameStore.score) }}</p>
+            <p>Max speed: {{ (880 * playerStore.maxSpeed).toFixed(0) }}p/s</p>
             <p v-if="gameStore.score === gameStore.highScore" class="high-score">New High Score!</p>
             <p v-else>High Score: {{ Math.floor(gameStore.highScore) }}</p>
             <button @click="restartGame">Play Again</button>
@@ -21,8 +22,6 @@ import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
-// Import without creating the overlay
-// import { createGameOverlay } from '../game/ui';
 
 export default defineComponent({
     name: 'GameCanvas',

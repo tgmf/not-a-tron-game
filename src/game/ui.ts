@@ -7,15 +7,22 @@ export const createSpeedIndicator = (scene: THREE.Scene): THREE.Sprite => {
   const material = new THREE.SpriteMaterial({ map: texture })
   const speedIndicator = new THREE.Sprite(material)
   speedIndicator.scale.set(1, 1, 1)
+  // Initially hide the speed indicator until player starts moving
+  speedIndicator.visible = false
   scene.add(speedIndicator)
   return speedIndicator
 }
 
 // Update the speed indicator with a new speed value
-export const updateSpeedIndicator = (speed: number, maxSpeed: number, speedIndicator: THREE.Sprite) => {
+export const updateSpeedIndicator = (
+  speed: number,
+  maxPossibleSpeed: number,
+  speedIndicator: THREE.Sprite,
+  isMaxSpeed: boolean = false
+) => {
   if (!speedIndicator) return
 
-  const texture = createSpeedIndicatorTexture(speed, maxSpeed)
+  const texture = createSpeedIndicatorTexture(speed, maxPossibleSpeed, isMaxSpeed)
   speedIndicator.material.map = texture
   speedIndicator.material.needsUpdate = true
   if (speedIndicator.material.map) {
@@ -35,7 +42,7 @@ export const updateSpeedIndicatorPosition = (
 }
 
 // Create a texture for the speed indicator with the current speed
-const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10): THREE.Texture => {
+const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10, isMaxSpeed: boolean = false): THREE.Texture => {
   const canvas = document.createElement('canvas')
   canvas.width = 128
   canvas.height = 64
@@ -52,17 +59,22 @@ const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10): THRE
     const g = Math.floor(255 * (1 - speedPercentage))
     const b = 255
 
+    // Draw header text
+    context.font = '14px Arial'
+    context.fillStyle = 'white'
+    context.fillText(isMaxSpeed ? 'MAX SPEED' : '', 10, 14)
+
     // Draw speed text
     context.font = '24px Arial'
     context.fillStyle = `rgb(${r}, ${g}, ${b})`
-    context.fillText(`${speed.toFixed(2)}x`, 10, 20)
+    context.fillText(`${(880 * speed).toFixed(0)}p/s`, 10, 40)
 
     // Draw speed bar
-    context.fillRect(10, 30, 100 * speedPercentage, 10)
+    context.fillRect(10, 50, 100 * speedPercentage, 10)
 
     // Draw speed bar outline
     context.strokeStyle = '#FFFFFF'
-    context.strokeRect(10, 30, 100, 10)
+    context.strokeRect(10, 50, 100, 10)
   }
 
   const texture = new THREE.CanvasTexture(canvas)

@@ -5,7 +5,6 @@ import { createTrailMaterials } from '../materials/gameMaterials'
 
 // Trail constants
 const TRAIL_HEIGHT = 1.0
-const TRAIL_WIDTH = 0.5
 const TRAIL_OFFSET_Y = TRAIL_HEIGHT / 2
 const OVERLAP_AMOUNT = 0
 

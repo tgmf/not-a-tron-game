@@ -5,7 +5,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // State
     const gameSpeed = ref(1)
     const baseSpeed = ref(0.1)
-    const maxSpeed = ref(10)
+    const maxSpeed = ref(1)
     const accelerationRate = ref(0.0025)
 
     // Actions
