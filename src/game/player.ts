@@ -106,32 +106,54 @@ export default class Player {
     this.updateCollider()
   }
 
-  loadModel(path: string) {
-    if (!path) {
-      console.warn("No model path provided")
-      return
-    }
+  loadModel(path: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const loader = new GLTFLoader()
+      loader.load(
+        path,
+        (gltf) => {
+          if (!path) {
+            console.warn("No model path provided")
+            return
+          }
 
-    const loader = new GLTFLoader()
-    loader.load(
-      path,
-      (gltf) => {
-        if (!gltf || !gltf.scene) {
-          console.error("Failed to load model:", path)
-          return
+          const loader = new GLTFLoader()
+          loader.load(
+            path,
+            (gltf) => {
+              if (!gltf || !gltf.scene) {
+                console.error("Failed to load model:", path)
+                return
+              }
+
+              const model = gltf.scene
+              model.scale.set(0.075, 0.075, 0.075)
+              this.setModel(model)
+            },
+            (progress) => {
+              console.log(`Loading model... ${(progress.loaded / progress.total) * 100}%`)
+            },
+            (error) => {
+              console.error('Error loading model:', error)
+            }
+          )
+          resolve()
+        },
+        undefined,
+        (error) => {
+          console.error('Error loading model, using fallback:', error)
+          this.createFallbackGeometry()
+          resolve()
         }
+      )
+    })
+  }
 
-        const model = gltf.scene
-        model.scale.set(0.075, 0.075, 0.075)
-        this.setModel(model)
-      },
-      (progress) => {
-        console.log(`Loading model... ${(progress.loaded / progress.total) * 100}%`)
-      },
-      (error) => {
-        console.error('Error loading model:', error)
-      }
-    )
+  private createFallbackGeometry() {
+    const geometry = new THREE.BoxGeometry(1, 0.5, 2)
+    const material = new THREE.MeshPhongMaterial({ color: 0x00ffff })
+    const mesh = new THREE.Mesh(geometry, material)
+    this.setModel(mesh)
   }
 
   // Get the current forward position (used for camera and trails)

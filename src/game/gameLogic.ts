@@ -1,14 +1,12 @@
 // src/game/gameLogic.ts
-import * as THREE from 'three'
 import { useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useEventStore, GameEvent } from '../stores/eventStore'
-import { checkCollision, checkProximity, CollisionType } from './collision'
+import { checkCollision, checkProximity } from './collision'
 import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
-import { TrailManager } from './trail'
 
 // Handle keyboard input
 export const handleKeyDown = (
@@ -16,7 +14,6 @@ export const handleKeyDown = (
   player: any,
   sceneObjects: any
 ) => {
-  const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
 
