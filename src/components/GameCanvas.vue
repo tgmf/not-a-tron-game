@@ -7,14 +7,13 @@
             <p>Max speed: {{ (880 * playerStore.maxSpeed).toFixed(0) }}p/s</p>
             <p v-if="gameStore.score === gameStore.highScore" class="high-score">New High Score!</p>
             <p v-else>High Score: {{ Math.floor(gameStore.highScore) }}</p>
-            <button @click="restartGame">Play Again</button>
+            <button ref="playAgainButton" @click="restartGame">Play Again</button>
         </div>
     </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
-import * as THREE from 'three';
+import { defineComponent, onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
 import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -35,6 +34,9 @@ export default defineComponent({
         // Scene objects reference
         const sceneObjects = ref<ReturnType<typeof getSceneObjects> | null>(null);
 
+        // Template ref for the Play Again button
+        const playAgainButton = ref<HTMLButtonElement | null>(null);
+
         // Game loop timing
         let lastTime = 0;
         let animationFrameId: number | null = null;
@@ -50,6 +52,17 @@ export default defineComponent({
             if (!sceneObjects.value) return;
             resetGame(sceneObjects.value.player, sceneObjects.value);
         };
+
+        // Watch for game over state changes to focus the Play Again button
+        watch(() => gameStore.isGameOver, (isGameOver) => {
+            if (isGameOver) {
+                nextTick(() => {
+                    if (playAgainButton.value) {
+                        playAgainButton.value.focus();
+                    }
+                });
+            }
+        });
 
         // Game loop with delta time
         const gameLoop = (time: number) => {
@@ -146,7 +159,8 @@ export default defineComponent({
             gameStore,
             playerStore,
             handleKeyInput,
-            restartGame
+            restartGame,
+            playAgainButton
         };
     }
 });

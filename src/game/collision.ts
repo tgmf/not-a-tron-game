@@ -1,18 +1,5 @@
+import { CollisionResult, CollisionType } from '@/types/game.types'
 import * as THREE from 'three'
-import { useGameStore } from '../stores/gameStore'
-
-export enum CollisionType {
-  NONE,
-  WALL,
-  TRAIL,
-  PLAYER
-}
-
-export interface CollisionResult {
-  collided: boolean
-  type: CollisionType
-  point?: THREE.Vector3
-}
 
 // Check if player is near walls or trail segments (for speed boost)
 export const checkProximity = (
