@@ -9,7 +9,7 @@ export const checkProximity = (
 ): boolean => {
   // Create a proximity box around the player
   const playerBox = new THREE.Box3().setFromObject(playerObject)
-  playerBox.expandByScalar(2) // Proximity detection range
+  playerBox.expandByScalar(2.5) // Proximity detection range
 
   // Check proximity with walls
   for (const wall of walls) {
@@ -64,7 +64,7 @@ export const checkCollision = (
 
   // Create a slightly smaller box
   const adjustedSize = size.clone();
-  adjustedSize.z *= 0.7; // Reduce length to 70% of original
+  adjustedSize.z *= 0.5; // Reduce length to 50% of original
 
   // Create the adjusted collision box
   const playerBox = new THREE.Box3();

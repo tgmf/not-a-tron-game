@@ -136,7 +136,7 @@ export const updateGame = (
   } else {
     isAccelerating = false
     const newSpeed = Math.max(
-      playerStore.currentSpeed - accelerationRate / 5,
+      playerStore.currentSpeed - accelerationRate / 10,
       baseSpeed
     )
     // Update player speed
