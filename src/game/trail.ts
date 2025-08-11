@@ -1,33 +1,55 @@
-// src/game/trail.ts - Fixed OOP solution with corrected orientation
-
 import * as THREE from 'three'
 import { createTrailMaterials } from '../materials/gameMaterials'
+import { memoryManager } from './memoryManager'
 
 // Trail constants
 const TRAIL_HEIGHT = 1.0
 const TRAIL_OFFSET_Y = TRAIL_HEIGHT / 2
 const OVERLAP_AMOUNT = 0
 
-// Unified trail materials
-let trailMaterials: {
+// Unified trail materials - cached for reuse between games
+let trailMaterialsCache: {
     active: THREE.ShaderMaterial,
     inactive: THREE.ShaderMaterial,
     glow: THREE.ShaderMaterial
 } | null = null
 
 /**
- * Initialize trail materials with the specified color
+ * Initialize trail materials with the specified color (cached for reuse)
  */
 export const initTrailMaterials = (playerColor: THREE.Color) => {
+    // Return cached materials if they exist and match the color
+    if (trailMaterialsCache) {
+        // Check if color matches (simple check)
+        const currentColor = trailMaterialsCache.active.uniforms.playerColor?.value
+        if (currentColor && currentColor.equals(playerColor)) {
+            return trailMaterialsCache
+        }
+    }
+
     const materials = createTrailMaterials(playerColor)
 
-    trailMaterials = {
+    trailMaterialsCache = {
         active: materials.activeSegmentMaterial,
         inactive: materials.inactiveSegmentMaterial,
         glow: materials.glowMaterial
     }
 
-    return trailMaterials
+    console.log('🎨 Trail materials initialized/cached')
+    return trailMaterialsCache
+}
+
+/**
+ * Dispose of cached trail materials (called during full game cleanup)
+ */
+export const disposeTrailMaterials = () => {
+    if (trailMaterialsCache) {
+        trailMaterialsCache.active.dispose()
+        trailMaterialsCache.inactive.dispose()
+        trailMaterialsCache.glow.dispose()
+        trailMaterialsCache = null
+        console.log('🗑️ Trail materials disposed')
+    }
 }
 
 /**
@@ -39,6 +61,7 @@ export class TrailSegment {
     endPoint: THREE.Vector3
     direction: THREE.Vector3
     isActive: boolean
+    private geometry: THREE.PlaneGeometry
 
     constructor(
         scene: THREE.Scene,
@@ -46,7 +69,7 @@ export class TrailSegment {
         direction: THREE.Vector3
     ) {
         // Ensure materials are initialized
-        if (!trailMaterials) {
+        if (!trailMaterialsCache) {
             initTrailMaterials(new THREE.Color(0xff00ff))
         }
 
@@ -56,9 +79,11 @@ export class TrailSegment {
         this.direction = direction.clone().normalize()
         this.isActive = true
 
-        // Create mesh with active material
-        const geometry = new THREE.PlaneGeometry(1, TRAIL_HEIGHT)
-        this.mesh = new THREE.Mesh(geometry, trailMaterials!.active.clone())
+        // Create geometry (each segment gets its own geometry for individual scaling)
+        this.geometry = new THREE.PlaneGeometry(1, TRAIL_HEIGHT)
+
+        // Create mesh with cloned active material (so we can modify uniforms independently)
+        this.mesh = new THREE.Mesh(this.geometry, trailMaterialsCache!.active.clone())
 
         // Initial positioning - will be updated immediately
         this.mesh.position.copy(startPoint)
@@ -123,8 +148,14 @@ export class TrailSegment {
         // Mark as inactive
         this.isActive = false
 
-        // Change material
-        this.mesh.material = trailMaterials!.inactive.clone()
+        // Change material to cloned inactive material
+        const oldMaterial = this.mesh.material
+        this.mesh.material = trailMaterialsCache!.inactive.clone()
+
+        // Dispose the old material (it was a clone)
+        if (oldMaterial instanceof THREE.Material) {
+            oldMaterial.dispose()
+        }
 
         // Make one final geometry update
         this.updateGeometry()
@@ -150,8 +181,7 @@ export class TrailSegment {
             this.mesh.position.copy(midpoint)
             this.mesh.position.y = TRAIL_OFFSET_Y
 
-            // Calculate orientation - FIXED to correctly align with direction
-            // We need to point the plane along the direction vector
+            // Calculate orientation
             if (this.direction.length() > 0) {
                 // Create a quaternion that rotates from the default plane orientation to our desired direction
                 // The default orientation of a PlaneGeometry is facing the z-axis
@@ -180,16 +210,14 @@ export class TrailSegment {
     dispose(scene: THREE.Scene): void {
         scene.remove(this.mesh)
 
-        if (this.mesh.geometry) {
-            this.mesh.geometry.dispose()
+        // Dispose geometry (unique to this segment)
+        if (this.geometry) {
+            this.geometry.dispose()
         }
 
-        if (this.mesh.material) {
-            if (Array.isArray(this.mesh.material)) {
-                this.mesh.material.forEach(material => material.dispose())
-            } else {
-                this.mesh.material.dispose()
-            }
+        // Dispose material (it's a clone, so safe to dispose)
+        if (this.mesh.material instanceof THREE.Material) {
+            this.mesh.material.dispose()
         }
     }
 }
@@ -201,9 +229,15 @@ export class TrailManager {
     segments: TrailSegment[] = []
     activeSegment: TrailSegment | null = null
     scene: THREE.Scene
+    private segmentCount = 0
 
     constructor(scene: THREE.Scene) {
         this.scene = scene
+
+        // Register cleanup callback with memory manager
+        memoryManager.registerCleanup(() => {
+            this.clearTrail()
+        })
     }
 
     /**
@@ -224,6 +258,10 @@ export class TrailManager {
 
         // Add to segment list
         this.segments.push(this.activeSegment)
+        this.segmentCount++
+
+        // Update memory manager
+        memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -253,6 +291,10 @@ export class TrailManager {
 
         // Add to segment list
         this.segments.push(this.activeSegment)
+        this.segmentCount++
+
+        // Update memory manager
+        memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -271,6 +313,8 @@ export class TrailManager {
      * Clear all trail segments
      */
     clearTrail(): void {
+        console.log(`🗑️ Disposing ${this.segments.length} trail segments`)
+
         // Dispose of all segments
         for (const segment of this.segments) {
             segment.dispose(this.scene)
@@ -279,6 +323,12 @@ export class TrailManager {
         // Clear arrays
         this.segments = []
         this.activeSegment = null
+        this.segmentCount = 0
+
+        // Update memory manager
+        memoryManager.updateTrailSegmentCount(0)
+
+        console.log('✅ Trail cleanup complete')
     }
 
     /**
@@ -286,6 +336,25 @@ export class TrailManager {
      */
     getTrailMeshes(): THREE.Mesh[] {
         return this.segments.map(segment => segment.mesh)
+    }
+
+    /**
+     * Get memory usage info for this trail manager
+     */
+    getMemoryInfo(): { segments: number, activeSegment: boolean } {
+        return {
+            segments: this.segments.length,
+            activeSegment: this.activeSegment !== null
+        }
+    }
+
+    /**
+     * Dispose of the trail manager itself
+     */
+    dispose(): void {
+        this.clearTrail()
+        // Materials are cached globally, so don't dispose them here
+        console.log('🗑️ Trail manager disposed')
     }
 }
 

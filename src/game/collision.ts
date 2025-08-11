@@ -59,12 +59,12 @@ export const checkCollision = (
   // Create an adjusted box center that's shifted slightly forward
   // This effectively contracts the box from the back side
   const adjustedCenter = center.clone().add(
-    direction.clone().multiplyScalar(size.z * 0.15) // Shift forward by 15% of length
+    direction.clone().multiplyScalar(size.z * 0.25) // Shift forward by 25% of length
   );
 
   // Create a slightly smaller box
   const adjustedSize = size.clone();
-  adjustedSize.z *= 0.5; // Reduce length to 50% of original
+  adjustedSize.z *= 0.25; // Reduce length to 25% of original
 
   // Create the adjusted collision box
   const playerBox = new THREE.Box3();

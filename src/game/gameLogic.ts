@@ -1,4 +1,3 @@
-// src/game/gameLogic.ts
 import { useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -7,6 +6,7 @@ import { checkCollision, checkProximity } from './collision'
 import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
+import { memoryManager } from './memoryManager'
 
 // Handle keyboard input
 export const handleKeyDown = (
@@ -57,6 +57,18 @@ export const handleKeyDown = (
 
         // Emit turn event
         eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
+      }
+      break
+
+    case 'KeyM':
+      // Toggle memory debug display
+      memoryManager.toggleDebugDisplay()
+      break
+
+    case 'KeyG':
+      // Force garbage collection (if available)
+      if (event.ctrlKey) {
+        memoryManager.forceGarbageCollection()
       }
       break
   }
@@ -110,6 +122,11 @@ export const updateGame = (
   const trailMeshes = sceneObjects.trailManager
     ? sceneObjects.trailManager.getTrailMeshes()
     : [];
+
+  // Update memory manager with current trail count
+  if (sceneObjects.trailManager) {
+    memoryManager.updateTrailSegmentCount(sceneObjects.trailManager.segments.length)
+  }
 
   // Check proximity to walls or trails for speed boost
   const isNearWallOrTrail = checkProximity(
@@ -260,6 +277,11 @@ export const resetGame = (player: any, sceneObjects: any) => {
   const eventStore = useEventStore()
   const settingsStore = useSettingsStore()
 
+  console.log('🎮 Starting new game...')
+
+  // MEMORY CLEANUP - This is the key addition!
+  memoryManager.cleanupBetweenGames(sceneObjects)
+
   // Reset player position
   player.resetPosition()
 
@@ -276,7 +298,7 @@ export const resetGame = (player: any, sceneObjects: any) => {
     )
   }
 
-  // Clear all trails using the TrailManager
+  // Clear all trails using the TrailManager (already done in memory cleanup, but ensuring it's called)
   if (sceneObjects.trailManager) {
     sceneObjects.trailManager.clearTrail();
   }
@@ -295,4 +317,6 @@ export const resetGame = (player: any, sceneObjects: any) => {
 
   // Emit game start event
   eventStore.emit(GameEvent.GAME_START, {})
+
+  console.log('✅ New game started')
 }

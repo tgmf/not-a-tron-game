@@ -21,6 +21,7 @@ import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
+import { initMemoryManagement, enableMemoryDebugMode } from '../game/memoryManager';
 
 export default defineComponent({
     name: 'GameCanvas',
@@ -107,14 +108,19 @@ export default defineComponent({
 
         // Initialize the game
         onMounted(() => {
+            // Initialize memory management system first
+            initMemoryManagement();
+
+            // Enable debug mode in development
+            if (import.meta.env.DEV) {
+                enableMemoryDebugMode();
+            }
+
             // Initialize Three.js scene
             sceneObjects.value = initThree();
 
             // Start animation loop
             animate();
-
-            // Don't create the overlay
-            // createGameOverlay();
 
             // Start game logic loop with timing
             lastTime = performance.now();
