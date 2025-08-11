@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { useGameStore } from '../stores/gameStore'
 
 export const updateSpeedLines = (
     speedLines: THREE.LineSegments,

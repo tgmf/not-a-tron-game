@@ -1,14 +1,15 @@
 import { CollisionResult, CollisionType } from '@/types/game.types'
+import Player from '@/game/player'
 import * as THREE from 'three'
 
 // Check if player is near walls or trail segments (for speed boost)
 export const checkProximity = (
-  playerObject: THREE.Object3D,
+  player: Player,
   walls: THREE.Object3D[],
   trailSegments: THREE.Mesh[]
 ): boolean => {
   // Create a proximity box around the player
-  const playerBox = new THREE.Box3().setFromObject(playerObject)
+  const playerBox = new THREE.Box3().setFromObject(player.object)
   playerBox.expandByScalar(2.5) // Proximity detection range
 
   // Check proximity with walls
@@ -34,13 +35,14 @@ export const checkProximity = (
 
 // Check if player has collided with walls, trail segments, or opponent
 export const checkCollision = (
-  playerObject: THREE.Object3D,
+  player: Player,
   walls: THREE.Object3D[],
   trailSegments: THREE.Mesh[],
+  opponentPlayer?: Player,
   opponentTrailSegments: THREE.Mesh[] = []
 ): CollisionResult => {
   // Get the standard bounding box from the object
-  const fullPlayerBox = new THREE.Box3().setFromObject(playerObject);
+  const fullPlayerBox = new THREE.Box3().setFromObject(player.object);
 
   // Get the center and size
   const center = new THREE.Vector3();
@@ -54,7 +56,7 @@ export const checkCollision = (
   // We'll assume the playerObject has a quaternion that represents its rotation
   // and that the default facing direction is along the Z axis
   const zAxis = new THREE.Vector3(0, 0, 1);
-  direction.copy(zAxis).applyQuaternion(playerObject.quaternion).normalize();
+  direction.copy(zAxis).applyQuaternion(player.object.quaternion).normalize();
 
   // Create an adjusted box center that's shifted slightly forward
   // This effectively contracts the box from the back side
@@ -78,7 +80,7 @@ export const checkCollision = (
       return {
         collided: true,
         type: CollisionType.WALL,
-        point: playerObject.position.clone()
+        point: player.object.position.clone()
       }
     }
   }
@@ -91,7 +93,7 @@ export const checkCollision = (
       return {
         collided: true,
         type: CollisionType.TRAIL,
-        point: playerObject.position.clone()
+        point: player.object.position.clone()
       }
     }
   }
@@ -103,7 +105,7 @@ export const checkCollision = (
       return {
         collided: true,
         type: CollisionType.PLAYER,
-        point: playerObject.position.clone()
+        point: player.object.position.clone()
       }
     }
   }

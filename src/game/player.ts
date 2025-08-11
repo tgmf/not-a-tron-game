@@ -1,4 +1,3 @@
-// src/game/player.ts
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { usePlayerStore } from '../stores/playerStore'
@@ -7,23 +6,11 @@ export default class Player {
   object: THREE.Object3D
   model: THREE.Object3D | null
   direction: THREE.Vector3
-  collider: THREE.Box3
 
   constructor() {
     this.object = new THREE.Object3D()
     this.model = null
     this.direction = new THREE.Vector3(0, 0, 1)
-    this.collider = new THREE.Box3()
-
-    // Create a collision box
-    const collisionGeometry = new THREE.BoxGeometry(0.9, 0.9, 0.9)
-    const collisionMaterial = new THREE.MeshBasicMaterial({
-      visible: false,
-      transparent: true,
-      opacity: 0
-    })
-    const collisionMesh = new THREE.Mesh(collisionGeometry, collisionMaterial)
-    this.object.add(collisionMesh)
 
     // Initialize position
     this.resetPosition()
@@ -76,13 +63,6 @@ export default class Player {
     } catch (error) {
       console.warn("Failed to update player store position", error)
     }
-
-    // Update collider
-    this.updateCollider()
-  }
-
-  updateCollider() {
-    this.collider.setFromObject(this.object)
   }
 
   resetPosition() {
@@ -101,45 +81,36 @@ export default class Player {
     } catch (error) {
       console.warn("Failed to reset player store", error)
     }
-
-    // Update collider
-    this.updateCollider()
   }
 
   loadModel(path: string): Promise<void> {
     return new Promise((resolve, reject) => {
+      if (!path) {
+        console.warn("No model path provided")
+        this.createFallbackGeometry()
+        resolve()
+        return
+      }
+
       const loader = new GLTFLoader()
       loader.load(
         path,
         (gltf) => {
-          if (!path) {
-            console.warn("No model path provided")
+          if (!gltf || !gltf.scene) {
+            console.error("Failed to load model:", path)
+            this.createFallbackGeometry()
+            resolve()
             return
           }
 
-          const loader = new GLTFLoader()
-          loader.load(
-            path,
-            (gltf) => {
-              if (!gltf || !gltf.scene) {
-                console.error("Failed to load model:", path)
-                return
-              }
-
-              const model = gltf.scene
-              model.scale.set(0.075, 0.075, 0.075)
-              this.setModel(model)
-            },
-            (progress) => {
-              console.log(`Loading model... ${(progress.loaded / progress.total) * 100}%`)
-            },
-            (error) => {
-              console.error('Error loading model:', error)
-            }
-          )
+          const model = gltf.scene
+          model.scale.set(0.075, 0.075, 0.075)
+          this.setModel(model)
           resolve()
         },
-        undefined,
+        (progress) => {
+          console.log(`Loading model... ${(progress.loaded / progress.total) * 100}%`)
+        },
         (error) => {
           console.error('Error loading model, using fallback:', error)
           this.createFallbackGeometry()

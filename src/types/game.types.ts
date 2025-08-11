@@ -229,9 +229,10 @@ export type CameraUpdateFunction = (
 ) => void
 
 export type CollisionCheckFunction = (
-    playerObject: THREE.Object3D,
+    player: Player,
     walls: THREE.Object3D[],
     trailSegments: THREE.Mesh[],
+    opponentPlayer?: Player,
     opponentTrailSegments?: THREE.Mesh[]
 ) => CollisionResult
 

@@ -6,12 +6,13 @@ import { checkCollision, checkProximity } from './collision'
 import { updateCameraPosition, updateOrbitingCamera } from './camera'
 import { updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
+import Player from './player'
 import { memoryManager } from './memoryManager'
 
 // Handle keyboard input
 export const handleKeyDown = (
   event: KeyboardEvent,
-  player: any,
+  player: Player,
   sceneObjects: any
 ) => {
   const playerStore = usePlayerStore()
@@ -76,7 +77,7 @@ export const handleKeyDown = (
 
 // Update player position and game state
 export const updateGame = (
-  player: any,
+  player: Player,
   sceneObjects: any,
   deltaTime: number = 1 / 60
 ) => {
@@ -130,7 +131,7 @@ export const updateGame = (
 
   // Check proximity to walls or trails for speed boost
   const isNearWallOrTrail = checkProximity(
-    player.object,
+    player,
     sceneObjects.walls || [],
     trailMeshes
   )
@@ -165,10 +166,11 @@ export const updateGame = (
 
   // Check for collisions
   const collisionResult = checkCollision(
-    player.object,
+    player,
     sceneObjects.walls || [],
     trailMeshes,
-    [] // Optional opponent trail segments
+    undefined, // No opponent player yet
+    [] // No opponent trail segments yet
   )
 
   if (collisionResult.collided) {
@@ -222,7 +224,7 @@ export const updateGame = (
 
 // Update the player's trail using TrailManager
 const updateTrail = (
-  player: any,
+  player: Player,
   sceneObjects: any
 ) => {
   if (!sceneObjects.trailManager) return;
@@ -271,7 +273,7 @@ export const endGame = (finalScore: number, sceneObjects: any) => {
 }
 
 // Reset the game state for a new game
-export const resetGame = (player: any, sceneObjects: any) => {
+export const resetGame = (player: Player, sceneObjects: any) => {
   const gameStore = useGameStore()
   const playerStore = usePlayerStore()
   const eventStore = useEventStore()
