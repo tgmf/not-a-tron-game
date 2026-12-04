@@ -59,8 +59,8 @@ export class Arena extends DurableObject<Env> {
     const { to, ...payload } = data
     const out = JSON.stringify({ ...payload, id: sender.id })
 
-    if (data.t === 'sync') {
-      // Snapshot for one newly joined player only
+    if (data.t === 'sync' && to !== undefined) {
+      // Snapshot for one newly joined player only (without `to` it goes to everyone)
       for (const socket of this.ctx.getWebSockets()) {
         if ((socket.deserializeAttachment() as PlayerInfo).id === to) socket.send(out)
       }

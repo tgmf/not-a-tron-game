@@ -48,8 +48,13 @@ export class RemotePlayer {
     this.object.position.copy(position)
     this.object.rotation.y = Math.atan2(direction.x, direction.z)
 
-    if (moving && this.trail.activeSegment === null) {
+    const active = this.trail.activeSegment
+    if (moving && active === null) {
       this.trail.startTrail(position, direction)
+    } else if (moving && active && active.direction.dot(direction) < 0.99) {
+      // Heading changed without a corner on record (e.g. snapshot taken right after a turn)
+      this.trail.updateTrail(position)
+      this.trail.createTurn(position, direction)
     }
   }
 

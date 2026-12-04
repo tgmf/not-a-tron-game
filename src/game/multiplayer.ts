@@ -94,7 +94,8 @@ const handleMessage = (msg: any) => {
         const spawn = pickSpawnPoint()
         local.player.resetPosition(spawn.position, spawn.direction)
       }
-      if (useGameStore().isPlaying) sendSpawn()
+      // Tell everyone our full current state: after a reconnect we may already have a trail
+      sendSnapshot()
       break
     }
     case 'join':
@@ -127,8 +128,8 @@ const handleMessage = (msg: any) => {
   }
 }
 
-// Send our full trail to a player who just joined
-const sendSnapshot = (to: string) => {
+// Send our full trail to a player who just joined (or to everyone, without `to`)
+const sendSnapshot = (to?: string) => {
   if (!local) return
   const alive = useGameStore().isPlaying
   const playerStore = usePlayerStore()
