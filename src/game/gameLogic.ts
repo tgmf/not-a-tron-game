@@ -8,6 +8,15 @@ import { updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
 import Player from './player'
 import { memoryManager } from './memoryManager'
+import {
+  getRemoteTrailMeshes,
+  isOnline,
+  pickSpawnPoint,
+  sendDie,
+  sendSpawn,
+  sendState,
+  sendTurn
+} from './multiplayer'
 
 // Handle keyboard input
 export const handleKeyDown = (
@@ -22,6 +31,7 @@ export const handleKeyDown = (
     case 'Space':
       // Toggle movement
       playerStore.setMoving(!playerStore.isMoving)
+      if (useGameStore().isPlaying) sendState()
 
       // Show/hide speed indicator based on movement state
       if (sceneObjects.speedIndicator) {
@@ -55,6 +65,7 @@ export const handleKeyDown = (
         const currentSpeed = playerStore.currentSpeed
         const baseSpeed = useSettingsStore().baseSpeed
         playerStore.setSpeed(Math.max(currentSpeed * (2 / 3), baseSpeed))
+        sendTurn()
 
         // Emit turn event
         eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
@@ -105,6 +116,7 @@ export const updateGame = (
   const trailMeshes = sceneObjects.trailManager
     ? sceneObjects.trailManager.getTrailMeshes()
     : [];
+  const remoteTrailMeshes = getRemoteTrailMeshes()
 
   // Update memory manager with current trail count
   if (sceneObjects.trailManager) {
@@ -112,10 +124,11 @@ export const updateGame = (
   }
 
   // Check proximity to walls or trails for speed boost
+  // (own trail last: checkProximity skips the final two segments to avoid self-detection)
   const isNearWallOrTrail = checkProximity(
     player,
     sceneObjects.walls || [],
-    trailMeshes
+    [...remoteTrailMeshes, ...trailMeshes]
   )
 
   // Get current speed settings
@@ -151,8 +164,8 @@ export const updateGame = (
     player,
     sceneObjects.walls || [],
     trailMeshes,
-    undefined, // No opponent player yet
-    [] // No opponent trail segments yet
+    undefined,
+    remoteTrailMeshes
   )
 
   if (collisionResult.collided) {
@@ -234,6 +247,7 @@ export const endGame = (finalScore: number, sceneObjects: any) => {
   // Update game state
   gameStore.endGame()
   playerStore.setMoving(false)
+  sendDie()
 
   // Update speed indicator to show max speed achieved
   if (sceneObjects && sceneObjects.speedIndicator) {
@@ -266,11 +280,13 @@ export const resetGame = (player: Player, sceneObjects: any) => {
   // MEMORY CLEANUP - This is the key addition!
   memoryManager.cleanupBetweenGames(sceneObjects)
 
-  // Reset player position
-  player.resetPosition()
-
-  // Reset game state
+  // Reset game state (before positioning: it resets the player store)
   gameStore.startGame()
+
+  // Reset player position (a free random spot when other players are around)
+  const spawn = isOnline() ? pickSpawnPoint() : undefined
+  player.resetPosition(spawn?.position, spawn?.direction)
+  sendSpawn()
 
   // Reset camera
   if (sceneObjects.camera) {

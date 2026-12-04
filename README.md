@@ -1,5 +1,30 @@
 # not-a-tron-game
 
+## Multiplayer
+
+Everyone online shares one arena, which grows with the player count (half-size = 50 × √players).
+The relay in [`server/`](server/) is a Cloudflare Worker with one Durable Object: it tracks who is
+connected, assigns colors and arena size, and relays events. Each client simulates and owns its own bike.
+
+Without `VITE_MP_SERVER_URL` the game runs single-player.
+
+**Local dev** (two terminals):
+
+```sh
+cd server && npm install && npm run dev   # relay on ws://127.0.0.1:8787/ws
+npm run dev                               # game; .env.development points at the local relay
+```
+
+**Deploy** (free Workers plan is enough):
+
+```sh
+cd server && npx wrangler login && npm run deploy
+# then build the game with the printed URL:
+VITE_MP_SERVER_URL=wss://not-a-tron-relay.<your-subdomain>.workers.dev/ws npm run build
+```
+
+The bike model is "Light cycle" by Saikat24, CC-BY-4.0 — see `public/models/light_cycle.license.txt`.
+
 This template should help get you started developing with Vue 3 in Vite.
 
 ## Recommended IDE Setup

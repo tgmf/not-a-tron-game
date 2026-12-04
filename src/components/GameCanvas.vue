@@ -19,7 +19,8 @@ import { usePlayerStore } from '../stores/playerStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
-import { initThree, handleResize, getSceneObjects } from '../game/gameInit';
+import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
+import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
 import { initMemoryManagement, enableMemoryDebugMode } from '../game/memoryManager';
 
@@ -91,6 +92,10 @@ export default defineComponent({
                 }
             }
 
+            // Other players and the arena keep going even when we're dead
+            updateMultiplayer(delta);
+            updateArena(delta);
+
             // ALWAYS update camera, even when game is over
             if (sceneObjects.value.camera && sceneObjects.value.player) {
                 // Use orbiting camera when player is not moving OR when game is over
@@ -140,6 +145,9 @@ export default defineComponent({
             // Start new game
             gameStore.startGame();
 
+            // Join the shared arena (no-op without a configured server)
+            initMultiplayer(sceneObjects.value);
+
             // Listen for game events
             eventStore.on(GameEvent.GAME_END, onGameEnd);
 
@@ -155,6 +163,7 @@ export default defineComponent({
         onUnmounted(() => {
             // End game
             gameStore.endGame();
+            disposeMultiplayer();
 
             // Cancel animation frame
             if (animationFrameId !== null) {

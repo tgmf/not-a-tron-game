@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import Player from './player';
+import Player, { BIKE_MODEL_PATH } from './player';
 import { createWallMaterial } from '../materials/gameMaterials';
 import { createSpeedIndicator } from './ui';
 import { useEventStore, GameEvent } from '../stores/eventStore';
@@ -15,6 +15,13 @@ let speedLines: THREE.LineSegments;
 let trailManager: TrailManager;
 let walls: THREE.Object3D[] = [];
 let speedIndicator: THREE.Sprite | null = null;
+
+// Arena (walls sit at ±arenaHalfSize); in multiplayer it grows with the player count
+const BASE_ARENA_HALF_SIZE = 50;
+const ARENA_RESIZE_SPEED = 10; // units per second
+let arenaHalfSize = BASE_ARENA_HALF_SIZE;
+let arenaTargetHalfSize = BASE_ARENA_HALF_SIZE;
+let gridHalfSize = 0;
 
 export const initThree = () => {
     // Initialize scene
@@ -37,14 +44,13 @@ export const initThree = () => {
     scene.add(directionalLight);
 
     // Create grid
-    const gridSize = 50;
-    gridHelper = new THREE.GridHelper(gridSize * 2, gridSize * 2, 0xaa77aa, 0xaa77aa);
-    scene.add(gridHelper);
+    const gridSize = BASE_ARENA_HALF_SIZE;
+    rebuildGrid(gridSize);
 
     // Create player
     player = new Player();
     scene.add(player.object);
-    player.loadModel('/models/light_cycle.glb');
+    player.loadModel(BIKE_MODEL_PATH);
 
     // Create walls
     walls = createWalls(gridSize);
@@ -105,6 +111,47 @@ const createWalls = (gridSize: number): THREE.Object3D[] => {
     walls[3].rotateY(Math.PI).position.set(0, 1.5, gridSize);
 
     return walls;
+};
+
+// Grid covering exactly the arena floor (1 unit cells)
+const rebuildGrid = (halfSize: number) => {
+    if (gridHelper) {
+        scene.remove(gridHelper);
+        gridHelper.geometry.dispose();
+        (gridHelper.material as THREE.Material).dispose();
+    }
+    gridHelper = new THREE.GridHelper(halfSize * 2, halfSize * 2, 0xaa77aa, 0xaa77aa);
+    scene.add(gridHelper);
+    gridHalfSize = halfSize;
+};
+
+// Set the arena size to move the walls toward
+export const setArenaTargetSize = (halfSize: number) => {
+    arenaTargetHalfSize = halfSize;
+};
+
+// Current arena half-size (walls are at ±this value)
+export const getArenaHalfSize = () => Math.min(arenaHalfSize, arenaTargetHalfSize);
+
+// Glide the walls toward the target size and keep the grid matching them
+export const updateArena = (deltaTime: number) => {
+    if (arenaHalfSize === arenaTargetHalfSize) return;
+
+    const step = ARENA_RESIZE_SPEED * deltaTime;
+    const difference = arenaTargetHalfSize - arenaHalfSize;
+    arenaHalfSize = Math.abs(difference) <= step
+        ? arenaTargetHalfSize
+        : arenaHalfSize + Math.sign(difference) * step;
+
+    const scale = arenaHalfSize / BASE_ARENA_HALF_SIZE;
+    walls.forEach(wall => { wall.scale.x = scale; });
+    walls[0].position.x = -arenaHalfSize;
+    walls[1].position.x = arenaHalfSize;
+    walls[2].position.z = -arenaHalfSize;
+    walls[3].position.z = arenaHalfSize;
+
+    const neededGrid = Math.ceil(arenaHalfSize);
+    if (neededGrid !== gridHalfSize) rebuildGrid(neededGrid);
 };
 
 // Create speed lines effect

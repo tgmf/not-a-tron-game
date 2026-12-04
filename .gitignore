@@ -28,3 +28,6 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+
+# Cloudflare wrangler local dev state
+.wrangler

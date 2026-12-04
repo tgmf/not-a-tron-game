@@ -7,12 +7,25 @@ const TRAIL_HEIGHT = 1.0
 const TRAIL_OFFSET_Y = TRAIL_HEIGHT / 2
 const OVERLAP_AMOUNT = 0
 
-// Unified trail materials - cached for reuse between games
-let trailMaterialsCache: {
+type TrailMaterials = {
     active: THREE.ShaderMaterial,
     inactive: THREE.ShaderMaterial,
     glow: THREE.ShaderMaterial
-} | null = null
+}
+
+// Unified trail materials - cached for reuse between games
+let trailMaterialsCache: TrailMaterials | null = null
+
+const DEFAULT_TRAIL_COLOR = 0xff00ff
+
+const buildTrailMaterials = (color: THREE.Color): TrailMaterials => {
+    const materials = createTrailMaterials(color)
+    return {
+        active: materials.activeSegmentMaterial,
+        inactive: materials.inactiveSegmentMaterial,
+        glow: materials.glowMaterial
+    }
+}
 
 /**
  * Initialize trail materials with the specified color (cached for reuse)
@@ -27,13 +40,7 @@ export const initTrailMaterials = (playerColor: THREE.Color) => {
         }
     }
 
-    const materials = createTrailMaterials(playerColor)
-
-    trailMaterialsCache = {
-        active: materials.activeSegmentMaterial,
-        inactive: materials.inactiveSegmentMaterial,
-        glow: materials.glowMaterial
-    }
+    trailMaterialsCache = buildTrailMaterials(playerColor)
 
     console.log('🎨 Trail materials initialized/cached')
     return trailMaterialsCache
@@ -42,11 +49,15 @@ export const initTrailMaterials = (playerColor: THREE.Color) => {
 /**
  * Dispose of cached trail materials (called during full game cleanup)
  */
+const disposeMaterials = (materials: TrailMaterials) => {
+    materials.active.dispose()
+    materials.inactive.dispose()
+    materials.glow.dispose()
+}
+
 export const disposeTrailMaterials = () => {
     if (trailMaterialsCache) {
-        trailMaterialsCache.active.dispose()
-        trailMaterialsCache.inactive.dispose()
-        trailMaterialsCache.glow.dispose()
+        disposeMaterials(trailMaterialsCache)
         trailMaterialsCache = null
         console.log('🗑️ Trail materials disposed')
     }
@@ -62,16 +73,15 @@ export class TrailSegment {
     direction: THREE.Vector3
     isActive: boolean
     private geometry: THREE.PlaneGeometry
+    private materials: TrailMaterials
 
     constructor(
         scene: THREE.Scene,
         startPoint: THREE.Vector3,
-        direction: THREE.Vector3
+        direction: THREE.Vector3,
+        materials: TrailMaterials
     ) {
-        // Ensure materials are initialized
-        if (!trailMaterialsCache) {
-            initTrailMaterials(new THREE.Color(0xff00ff))
-        }
+        this.materials = materials
 
         // Store initial values
         this.startPoint = startPoint.clone()
@@ -83,7 +93,7 @@ export class TrailSegment {
         this.geometry = new THREE.PlaneGeometry(1, TRAIL_HEIGHT)
 
         // Create mesh with cloned active material (so we can modify uniforms independently)
-        this.mesh = new THREE.Mesh(this.geometry, trailMaterialsCache!.active.clone())
+        this.mesh = new THREE.Mesh(this.geometry, materials.active.clone())
 
         // Initial positioning - will be updated immediately
         this.mesh.position.copy(startPoint)
@@ -140,6 +150,16 @@ export class TrailSegment {
     }
 
     /**
+     * Switch to another color's materials, keeping per-segment uniforms
+     */
+    setMaterials(materials: TrailMaterials): void {
+        this.materials = materials
+        const material = this.mesh.material as THREE.ShaderMaterial
+        const source = this.isActive ? materials.active : materials.inactive
+        material.uniforms.playerColor.value.copy(source.uniforms.playerColor.value)
+    }
+
+    /**
      * Make this segment inactive (finalize it)
      */
     finalize(): void {
@@ -150,7 +170,7 @@ export class TrailSegment {
 
         // Change material to cloned inactive material
         const oldMaterial = this.mesh.material
-        this.mesh.material = trailMaterialsCache!.inactive.clone()
+        this.mesh.material = this.materials.inactive.clone()
 
         // Dispose the old material (it was a clone)
         if (oldMaterial instanceof THREE.Material) {
@@ -230,14 +250,34 @@ export class TrailManager {
     activeSegment: TrailSegment | null = null
     scene: THREE.Scene
     private segmentCount = 0
+    private materials: TrailMaterials
+    private isLocal: boolean
 
-    constructor(scene: THREE.Scene) {
+    // Without a color, the shared cached materials are used (local player)
+    constructor(scene: THREE.Scene, color?: number) {
         this.scene = scene
+        this.isLocal = color === undefined
+        this.materials = color === undefined
+            ? initTrailMaterials(new THREE.Color(DEFAULT_TRAIL_COLOR))
+            : buildTrailMaterials(new THREE.Color(color))
+    }
 
-        // Register cleanup callback with memory manager
-        memoryManager.registerCleanup(() => {
-            this.clearTrail()
-        })
+    /**
+     * Change the trail color (existing segments included)
+     */
+    setColor(color: number): void {
+        const previous = this.materials
+        this.materials = buildTrailMaterials(new THREE.Color(color))
+        this.segments.forEach(segment => segment.setMaterials(this.materials))
+        if (previous !== trailMaterialsCache) disposeMaterials(previous)
+    }
+
+    /**
+     * Trail corner points from oldest to newest (the last one is the active segment's end)
+     */
+    getPoints(): THREE.Vector3[] {
+        if (this.segments.length === 0) return []
+        return [this.segments[0].startPoint, ...this.segments.map(segment => segment.endPoint)]
     }
 
     /**
@@ -251,7 +291,7 @@ export class TrailManager {
         }
 
         // Create a new segment
-        this.activeSegment = new TrailSegment(this.scene, position, direction)
+        this.activeSegment = new TrailSegment(this.scene, position, direction, this.materials)
 
         // Extend backwards slightly to ensure overlap
         this.activeSegment.extendStart()
@@ -261,7 +301,7 @@ export class TrailManager {
         this.segmentCount++
 
         // Update memory manager
-        memoryManager.updateTrailSegmentCount(this.segmentCount)
+        if (this.isLocal) memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -284,7 +324,7 @@ export class TrailManager {
         }
 
         // Start a new segment with the new direction
-        this.activeSegment = new TrailSegment(this.scene, position, newDirection)
+        this.activeSegment = new TrailSegment(this.scene, position, newDirection, this.materials)
 
         // Extend backwards to ensure overlap
         this.activeSegment.extendStart()
@@ -294,7 +334,7 @@ export class TrailManager {
         this.segmentCount++
 
         // Update memory manager
-        memoryManager.updateTrailSegmentCount(this.segmentCount)
+        if (this.isLocal) memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -326,7 +366,7 @@ export class TrailManager {
         this.segmentCount = 0
 
         // Update memory manager
-        memoryManager.updateTrailSegmentCount(0)
+        if (this.isLocal) memoryManager.updateTrailSegmentCount(0)
 
         console.log('✅ Trail cleanup complete')
     }
@@ -353,7 +393,8 @@ export class TrailManager {
      */
     dispose(): void {
         this.clearTrail()
-        // Materials are cached globally, so don't dispose them here
+        // The shared cache is kept for reuse; per-color materials are disposed
+        if (this.materials !== trailMaterialsCache) disposeMaterials(this.materials)
         console.log('🗑️ Trail manager disposed')
     }
 }
