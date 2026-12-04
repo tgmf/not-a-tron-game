@@ -58,15 +58,19 @@ export const checkCollision = (
   const zAxis = new THREE.Vector3(0, 0, 1);
   direction.copy(zAxis).applyQuaternion(player.object.quaternion).normalize();
 
+  // The world-space bounding box is axis-aligned, so the bike's length lies along
+  // whichever world axis it is currently travelling on (turns are always 90°)
+  const lengthAxis = Math.abs(direction.x) > Math.abs(direction.z) ? 'x' : 'z';
+
   // Create an adjusted box center that's shifted slightly forward
   // This effectively contracts the box from the back side
   const adjustedCenter = center.clone().add(
-    direction.clone().multiplyScalar(size.z * 0.25) // Shift forward by 25% of length
+    direction.clone().multiplyScalar(size[lengthAxis] * 0.25) // Shift forward by 25% of length
   );
 
   // Create a slightly smaller box
   const adjustedSize = size.clone();
-  adjustedSize.z *= 0.25; // Reduce length to 25% of original
+  adjustedSize[lengthAxis] *= 0.25; // Reduce length to 25% of original
 
   // Create the adjusted collision box
   const playerBox = new THREE.Box3();

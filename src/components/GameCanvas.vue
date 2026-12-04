@@ -13,13 +13,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, ref, nextTick, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref, shallowRef, nextTick, watch } from 'vue';
 import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
-import { initThree, handleResize, animate, getSceneObjects } from '../game/gameInit';
+import { initThree, handleResize, getSceneObjects } from '../game/gameInit';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
 import { initMemoryManagement, enableMemoryDebugMode } from '../game/memoryManager';
 
@@ -32,15 +32,22 @@ export default defineComponent({
         const settingsStore = useSettingsStore();
         const eventStore = useEventStore();
 
-        // Scene objects reference
-        const sceneObjects = ref<ReturnType<typeof getSceneObjects> | null>(null);
+        // Scene objects reference (shallow: Three.js objects must not be wrapped in reactive proxies)
+        const sceneObjects = shallowRef<ReturnType<typeof getSceneObjects> | null>(null);
 
         // Template ref for the Play Again button
         const playAgainButton = ref<HTMLButtonElement | null>(null);
 
-        // Game loop timing
+        // Game loop timing: game logic runs in fixed 60Hz steps so speed doesn't depend on monitor refresh rate
+        const FIXED_STEP = 1 / 60;
+        const MAX_FRAME_DELTA = 0.25; // avoid a burst of catch-up steps after the tab was hidden
         let lastTime = 0;
+        let accumulator = 0;
         let animationFrameId: number | null = null;
+
+        const onGameEnd = (payload: unknown) => {
+            console.log('Game over!', payload);
+        };
 
         // Handle keyboard input
         const handleKeyInput = (event: KeyboardEvent) => {
@@ -52,6 +59,8 @@ export default defineComponent({
         const restartGame = () => {
             if (!sceneObjects.value) return;
             resetGame(sceneObjects.value.player, sceneObjects.value);
+            // The Play Again button is about to disappear; give keyboard focus back to the game
+            document.getElementById('game-canvas')?.focus();
         };
 
         // Watch for game over state changes to focus the Play Again button
@@ -69,12 +78,18 @@ export default defineComponent({
         const gameLoop = (time: number) => {
             if (!sceneObjects.value) return;
 
-            // Calculate delta time (in seconds)
-            const delta = (time - lastTime) / 1000;
+            // Calculate delta time (in seconds), clamped for long pauses
+            const delta = Math.min((time - lastTime) / 1000, MAX_FRAME_DELTA);
             lastTime = time;
 
-            // Apply game speed multiplier from settings
-            const scaledDelta = delta * settingsStore.gameSpeed;
+            // Update game state in fixed steps, scaled by the game speed setting
+            accumulator += delta * settingsStore.gameSpeed;
+            while (accumulator >= FIXED_STEP) {
+                accumulator -= FIXED_STEP;
+                if (gameStore.isPlaying) {
+                    updateGame(sceneObjects.value.player, sceneObjects.value, FIXED_STEP);
+                }
+            }
 
             // ALWAYS update camera, even when game is over
             if (sceneObjects.value.camera && sceneObjects.value.player) {
@@ -83,24 +98,23 @@ export default defineComponent({
                     updateOrbitingCamera(
                         sceneObjects.value.camera,
                         sceneObjects.value.player.object,
+                        delta,
                         5,  // orbit radius
-                        0.001  // orbit speed
+                        0.06  // orbit speed (rad/s)
                     );
                 } else {
                     // Use following camera when player is moving and game is playing
                     updateCameraPosition(
                         sceneObjects.value.camera,
                         sceneObjects.value.player.object,
-                        playerStore.isMoving
+                        playerStore.isMoving,
+                        delta
                     );
                 }
             }
 
-            // Update game state only if playing
-            if (gameStore.isPlaying) {
-                // Update regular game logic
-                updateGame(sceneObjects.value.player, sceneObjects.value, scaledDelta);
-            }
+            // Render the scene
+            sceneObjects.value.renderer.render(sceneObjects.value.scene, sceneObjects.value.camera);
 
             // Request next frame
             animationFrameId = requestAnimationFrame(gameLoop);
@@ -119,10 +133,7 @@ export default defineComponent({
             // Initialize Three.js scene
             sceneObjects.value = initThree();
 
-            // Start animation loop
-            animate();
-
-            // Start game logic loop with timing
+            // Start game loop (updates and renders) with timing
             lastTime = performance.now();
             animationFrameId = requestAnimationFrame(gameLoop);
 
@@ -130,9 +141,7 @@ export default defineComponent({
             gameStore.startGame();
 
             // Listen for game events
-            eventStore.on(GameEvent.GAME_END, (payload) => {
-                console.log('Game over!', payload);
-            });
+            eventStore.on(GameEvent.GAME_END, onGameEnd);
 
             // Focus the canvas for keyboard input
             const canvas = document.getElementById('game-canvas');
@@ -154,6 +163,7 @@ export default defineComponent({
 
             // Remove event listeners
             window.removeEventListener('resize', handleResize);
+            eventStore.off(GameEvent.GAME_END, onGameEnd);
 
             // Dispose of Three.js resources if needed
             if (sceneObjects.value && sceneObjects.value.renderer) {

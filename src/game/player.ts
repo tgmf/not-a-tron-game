@@ -84,7 +84,7 @@ export default class Player {
   }
 
   loadModel(path: string): Promise<void> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       if (!path) {
         console.warn("No model path provided")
         this.createFallbackGeometry()

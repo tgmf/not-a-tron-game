@@ -22,12 +22,16 @@ export const updateSpeedIndicator = (
 ) => {
   if (!speedIndicator) return
 
-  const texture = createSpeedIndicatorTexture(speed, maxPossibleSpeed, isMaxSpeed)
-  speedIndicator.material.map = texture
-  speedIndicator.material.needsUpdate = true
-  if (speedIndicator.material.map) {
-    speedIndicator.material.map.needsUpdate = true
+  // Redraw into the existing canvas instead of allocating a new GPU texture every frame
+  const texture = speedIndicator.material.map
+  if (texture instanceof THREE.CanvasTexture) {
+    drawSpeedIndicator(texture.image as HTMLCanvasElement, speed, maxPossibleSpeed, isMaxSpeed)
+    texture.needsUpdate = true
+    return
   }
+
+  speedIndicator.material.map = createSpeedIndicatorTexture(speed, maxPossibleSpeed, isMaxSpeed)
+  speedIndicator.material.needsUpdate = true
 }
 
 // Update the position of the speed indicator to follow the player
@@ -46,6 +50,12 @@ const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10, isMax
   const canvas = document.createElement('canvas')
   canvas.width = 128
   canvas.height = 64
+  drawSpeedIndicator(canvas, speed, maxSpeed, isMaxSpeed)
+  return new THREE.CanvasTexture(canvas)
+}
+
+// Draw the speed indicator onto a canvas
+const drawSpeedIndicator = (canvas: HTMLCanvasElement, speed: number, maxSpeed: number = 10, isMaxSpeed: boolean = false) => {
   const context = canvas.getContext('2d')
 
   if (context) {
@@ -76,9 +86,6 @@ const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10, isMax
     context.strokeStyle = '#FFFFFF'
     context.strokeRect(10, 50, 100, 10)
   }
-
-  const texture = new THREE.CanvasTexture(canvas)
-  return texture
 }
 
 // Note: All game over overlay functionality has been removed

@@ -3,7 +3,7 @@ import { usePlayerStore } from '../stores/playerStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity } from './collision'
-import { updateCameraPosition, updateOrbitingCamera } from './camera'
+import { updateCameraPosition } from './camera'
 import { updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
 import Player from './player'
@@ -89,25 +89,7 @@ export const updateGame = (
   // Update game time
   gameStore.updateGameTime(deltaTime)
 
-  // Always update camera, even when game is over
-  if (sceneObjects.camera) {
-    // Use orbiting camera when player is not moving OR when game is over
-    if (!playerStore.isMoving || !gameStore.isPlaying) {
-      updateOrbitingCamera(
-        sceneObjects.camera,
-        player.object,
-        5, // orbit radius
-        0.001 // orbit speed
-      );
-    } else {
-      // Use following camera when player is moving and game is playing
-      updateCameraPosition(
-        sceneObjects.camera,
-        player.object,
-        playerStore.isMoving
-      );
-    }
-  }
+  // (Camera is updated once per rendered frame in GameCanvas)
 
   // If not playing, don't update anything else beyond this point
   if (!gameStore.isPlaying) {
@@ -296,6 +278,7 @@ export const resetGame = (player: Player, sceneObjects: any) => {
       sceneObjects.camera,
       player.object,
       false,
+      undefined,
       true
     )
   }

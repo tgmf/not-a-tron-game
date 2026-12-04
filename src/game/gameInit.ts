@@ -135,17 +135,6 @@ export const handleResize = () => {
     }
 };
 
-// Animation loop
-export const animate = () => {
-    // Render the scene
-    if (scene && camera && renderer) {
-        renderer.render(scene, camera);
-    }
-
-    // Request next frame
-    requestAnimationFrame(animate);
-};
-
 // Return scene objects for use elsewhere
 export const getSceneObjects = () => {
     return {

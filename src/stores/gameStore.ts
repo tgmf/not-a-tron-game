@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePlayerStore } from './playerStore'
-import { useSettingsStore } from './settingsStore'
-import * as THREE from 'three'
 
 export const useGameStore = defineStore('game', () => {
   // State
@@ -13,7 +11,6 @@ export const useGameStore = defineStore('game', () => {
 
   // Get other stores
   const playerStore = usePlayerStore()
-  const settingsStore = useSettingsStore()
 
   // Getters
   const isGameOver = computed(() => !isPlaying.value && score.value > 0)
@@ -26,7 +23,6 @@ export const useGameStore = defineStore('game', () => {
     score.value = 0
     gameTime.value = 0
     playerStore.resetPlayer()
-    settingsStore.resetSettings()
   }
 
   function endGame() {
