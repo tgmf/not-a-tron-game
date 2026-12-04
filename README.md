@@ -15,12 +15,14 @@ cd server && npm install && npm run dev   # relay on ws://127.0.0.1:8787/ws
 npm run dev                               # game; .env.development points at the local relay
 ```
 
-**Deploy** (free Workers plan is enough):
+**Deploy**
+
+- Game: every push to `main` builds and deploys to GitHub Pages at https://notatron.tgmf.st
+  (`.github/workflows/pages.yml`). The relay URL comes from `.env.production`.
+- Relay (free Workers plan is enough), redeploy after changing `server/`:
 
 ```sh
 cd server && npx wrangler login && npm run deploy
-# then build the game with the printed URL:
-VITE_MP_SERVER_URL=wss://not-a-tron-relay.<your-subdomain>.workers.dev/ws npm run build
 ```
 
 The bike model is "Light cycle" by Saikat24, CC-BY-4.0 — see `public/models/light_cycle.license.txt`.
