@@ -2,30 +2,43 @@ import { CollisionResult, CollisionType } from '@/types/game.types'
 import Player from '@/game/player'
 import * as THREE from 'three'
 
+// Scratch objects reused every step instead of allocating new ones
+const playerBox = new THREE.Box3()
+const wallBox = new THREE.Box3()
+const center = new THREE.Vector3()
+const size = new THREE.Vector3()
+const direction = new THREE.Vector3()
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
+
+// Own trail: the newest two segments are ignored to prevent self-detection
+const OWN_TRAIL_SKIP = 2
+
 // Check if player is near walls or trail segments (for speed boost)
 export const checkProximity = (
   player: Player,
   walls: THREE.Object3D[],
-  trailSegments: THREE.Mesh[]
+  ownTrailBoxes: THREE.Box3[],
+  otherTrailBoxes: THREE.Box3[] = []
 ): boolean => {
   // Create a proximity box around the player
-  const playerBox = new THREE.Box3().setFromObject(player.object)
+  playerBox.setFromObject(player.object)
   playerBox.expandByScalar(2.5) // Proximity detection range
 
   // Check proximity with walls
   for (const wall of walls) {
-    const wallBox = new THREE.Box3().setFromObject(wall)
-    if (playerBox.intersectsBox(wallBox)) {
+    if (playerBox.intersectsBox(wallBox.setFromObject(wall))) {
       return true
     }
   }
 
   // Check proximity with trail segments
-  for (let i = 0; i < trailSegments.length - 2; i++) {
-    // Ignore last two segments to prevent self-detection
-    const segment = trailSegments[i]
-    const segmentBox = new THREE.Box3().setFromObject(segment)
-    if (playerBox.intersectsBox(segmentBox)) {
+  for (let i = 0; i < ownTrailBoxes.length - OWN_TRAIL_SKIP; i++) {
+    if (playerBox.intersectsBox(ownTrailBoxes[i])) {
+      return true
+    }
+  }
+  for (const box of otherTrailBoxes) {
+    if (playerBox.intersectsBox(box)) {
       return true
     }
   }
@@ -37,48 +50,37 @@ export const checkProximity = (
 export const checkCollision = (
   player: Player,
   walls: THREE.Object3D[],
-  trailSegments: THREE.Mesh[],
+  trailBoxes: THREE.Box3[],
   opponentPlayer?: Player,
-  opponentTrailSegments: THREE.Mesh[] = []
+  opponentTrailBoxes: THREE.Box3[] = []
 ): CollisionResult => {
-  // Get the standard bounding box from the object
-  const fullPlayerBox = new THREE.Box3().setFromObject(player.object);
-
-  // Get the center and size
-  const center = new THREE.Vector3();
-  fullPlayerBox.getCenter(center);
-
-  const size = new THREE.Vector3();
-  fullPlayerBox.getSize(size);
+  // Get the standard bounding box from the object, then its center and size
+  playerBox.setFromObject(player.object)
+  playerBox.getCenter(center)
+  playerBox.getSize(size)
 
   // Get the player's direction vector
-  const direction = new THREE.Vector3();
   // We'll assume the playerObject has a quaternion that represents its rotation
   // and that the default facing direction is along the Z axis
-  const zAxis = new THREE.Vector3(0, 0, 1);
-  direction.copy(zAxis).applyQuaternion(player.object.quaternion).normalize();
+  direction.copy(Z_AXIS).applyQuaternion(player.object.quaternion).normalize()
 
   // The world-space bounding box is axis-aligned, so the bike's length lies along
   // whichever world axis it is currently travelling on (turns are always 90°)
-  const lengthAxis = Math.abs(direction.x) > Math.abs(direction.z) ? 'x' : 'z';
+  const lengthAxis = Math.abs(direction.x) > Math.abs(direction.z) ? 'x' : 'z'
 
-  // Create an adjusted box center that's shifted slightly forward
+  // Shift the box center forward by 25% of the length
   // This effectively contracts the box from the back side
-  const adjustedCenter = center.clone().add(
-    direction.clone().multiplyScalar(size[lengthAxis] * 0.25) // Shift forward by 25% of length
-  );
+  center.addScaledVector(direction, size[lengthAxis] * 0.25)
 
-  // Create a slightly smaller box
-  const adjustedSize = size.clone();
-  adjustedSize[lengthAxis] *= 0.25; // Reduce length to 25% of original
+  // Reduce length to 25% of original
+  size[lengthAxis] *= 0.25
 
   // Create the adjusted collision box
-  const playerBox = new THREE.Box3();
-  playerBox.setFromCenterAndSize(adjustedCenter, adjustedSize);
+  playerBox.setFromCenterAndSize(center, size)
 
   // Check collision with walls
   for (const wall of walls) {
-    const wallBox = new THREE.Box3().setFromObject(wall)
+    wallBox.setFromObject(wall)
     wallBox.expandByScalar(0.1) // Small buffer for wall collisions
     if (playerBox.intersectsBox(wallBox)) {
       return {
@@ -90,10 +92,8 @@ export const checkCollision = (
   }
 
   // Check collision with own trail segments (excluding the newest ones)
-  for (let i = 0; i < trailSegments.length - 2; i++) {
-    const segment = trailSegments[i]
-    const segmentBox = new THREE.Box3().setFromObject(segment)
-    if (playerBox.intersectsBox(segmentBox)) {
+  for (let i = 0; i < trailBoxes.length - OWN_TRAIL_SKIP; i++) {
+    if (playerBox.intersectsBox(trailBoxes[i])) {
       return {
         collided: true,
         type: CollisionType.TRAIL,
@@ -103,9 +103,8 @@ export const checkCollision = (
   }
 
   // Check collision with opponent's trail segments
-  for (const segment of opponentTrailSegments) {
-    const segmentBox = new THREE.Box3().setFromObject(segment)
-    if (playerBox.intersectsBox(segmentBox)) {
+  for (const box of opponentTrailBoxes) {
+    if (playerBox.intersectsBox(box)) {
       return {
         collided: true,
         type: CollisionType.PLAYER,

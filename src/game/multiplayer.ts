@@ -84,6 +84,7 @@ const handleMessage = (msg: any) => {
     case 'welcome': {
       localId = msg.id
       local.trailManager.setColor(msg.color)
+      local.player.setColor(msg.color)
       msg.peers.forEach((peer: { id: string; color: number }) => addRemote(peer.id, peer.color))
       setArenaTargetSize(msg.arena)
 
@@ -180,16 +181,18 @@ export const updateMultiplayer = (deltaTime: number) => {
   }
 }
 
-export const getRemoteTrailMeshes = (): THREE.Mesh[] => {
-  const meshes: THREE.Mesh[] = []
-  remotes.forEach((remote) => meshes.push(...remote.trail.getTrailMeshes()))
-  return meshes
+export const getRemoteTrailBoxes = (): THREE.Box3[] => {
+  const boxes: THREE.Box3[] = []
+  remotes.forEach((remote) => {
+    for (const segment of remote.trail.segments) boxes.push(segment.getBox())
+  })
+  return boxes
 }
 
 // Random spot with a clear runway ahead, heading toward the far side of the arena
 export const pickSpawnPoint = () => {
   const range = getArenaHalfSize() * 0.8
-  const obstacles = getRemoteTrailMeshes().map((mesh) => new THREE.Box3().setFromObject(mesh).expandByScalar(3))
+  const obstacles = getRemoteTrailBoxes().map((box) => box.clone().expandByScalar(3))
   let position = new THREE.Vector3()
   let direction = new THREE.Vector3(0, 0, 1)
 

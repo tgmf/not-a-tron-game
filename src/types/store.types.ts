@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import type { PlayerPosition } from './game.types'
 import type {
     GameEvent,
     GameEventData,
@@ -41,14 +40,12 @@ export interface GameStore {
 
 export interface PlayerStore {
     // State
-    position: PlayerPosition
     direction: THREE.Vector3
     isMoving: boolean
     currentSpeed: number
     maxSpeed: number
 
     // Actions
-    updatePosition(newPosition: PlayerPosition): void
     updateDirection(newDirection: THREE.Vector3): void
     setMoving(moving: boolean): void
     setSpeed(speed: number): void

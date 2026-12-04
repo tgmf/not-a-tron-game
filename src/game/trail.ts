@@ -1,11 +1,15 @@
 import * as THREE from 'three'
 import { createTrailMaterials } from '../materials/gameMaterials'
-import { memoryManager } from './memoryManager'
 
 // Trail constants
 const TRAIL_HEIGHT = 1.0
 const TRAIL_OFFSET_Y = TRAIL_HEIGHT / 2
 const OVERLAP_AMOUNT = 0
+
+// Scratch vectors for per-step geometry updates
+const midpoint = new THREE.Vector3()
+const segmentDir = new THREE.Vector3()
+const lookTarget = new THREE.Vector3()
 
 type TrailMaterials = {
     active: THREE.ShaderMaterial,
@@ -16,7 +20,7 @@ type TrailMaterials = {
 // Unified trail materials - cached for reuse between games
 let trailMaterialsCache: TrailMaterials | null = null
 
-const DEFAULT_TRAIL_COLOR = 0xff00ff
+export const DEFAULT_TRAIL_COLOR = 0xff00ff
 
 const buildTrailMaterials = (color: THREE.Color): TrailMaterials => {
     const materials = createTrailMaterials(color)
@@ -46,21 +50,10 @@ export const initTrailMaterials = (playerColor: THREE.Color) => {
     return trailMaterialsCache
 }
 
-/**
- * Dispose of cached trail materials (called during full game cleanup)
- */
 const disposeMaterials = (materials: TrailMaterials) => {
     materials.active.dispose()
     materials.inactive.dispose()
     materials.glow.dispose()
-}
-
-export const disposeTrailMaterials = () => {
-    if (trailMaterialsCache) {
-        disposeMaterials(trailMaterialsCache)
-        trailMaterialsCache = null
-        console.log('🗑️ Trail materials disposed')
-    }
 }
 
 /**
@@ -74,6 +67,8 @@ export class TrailSegment {
     isActive: boolean
     private geometry: THREE.PlaneGeometry
     private materials: TrailMaterials
+    private box = new THREE.Box3()
+    private boxFinal = false
 
     constructor(
         scene: THREE.Scene,
@@ -154,9 +149,23 @@ export class TrailSegment {
      */
     setMaterials(materials: TrailMaterials): void {
         this.materials = materials
-        const material = this.mesh.material as THREE.ShaderMaterial
-        const source = this.isActive ? materials.active : materials.inactive
-        material.uniforms.playerColor.value.copy(source.uniforms.playerColor.value)
+        if (this.isActive) {
+            const material = this.mesh.material as THREE.ShaderMaterial
+            material.uniforms.playerColor.value.copy(materials.active.uniforms.playerColor.value)
+        } else {
+            this.mesh.material = materials.inactive
+        }
+    }
+
+    /**
+     * World bounding box for collisions; computed once for finished segments
+     */
+    getBox(): THREE.Box3 {
+        if (!this.boxFinal) {
+            this.box.setFromObject(this.mesh)
+            this.boxFinal = !this.isActive
+        }
+        return this.box
     }
 
     /**
@@ -168,14 +177,10 @@ export class TrailSegment {
         // Mark as inactive
         this.isActive = false
 
-        // Change material to cloned inactive material
-        const oldMaterial = this.mesh.material
-        this.mesh.material = this.materials.inactive.clone()
-
-        // Dispose the old material (it was a clone)
-        if (oldMaterial instanceof THREE.Material) {
-            oldMaterial.dispose()
-        }
+        // Switch to the shared inactive material and dispose the active clone
+        const oldMaterial = this.mesh.material as THREE.Material
+        this.mesh.material = this.materials.inactive
+        oldMaterial.dispose()
 
         // Make one final geometry update
         this.updateGeometry()
@@ -194,9 +199,7 @@ export class TrailSegment {
             this.mesh.scale.x = length
 
             // Position at the midpoint between start and end
-            const midpoint = new THREE.Vector3()
-                .addVectors(this.startPoint, this.endPoint)
-                .multiplyScalar(0.5)
+            midpoint.addVectors(this.startPoint, this.endPoint).multiplyScalar(0.5)
 
             this.mesh.position.copy(midpoint)
             this.mesh.position.y = TRAIL_OFFSET_Y
@@ -207,10 +210,10 @@ export class TrailSegment {
                 // The default orientation of a PlaneGeometry is facing the z-axis
 
                 // 1. Get direction from start to end
-                const segmentDir = new THREE.Vector3().subVectors(this.endPoint, this.startPoint).normalize();
+                segmentDir.subVectors(this.endPoint, this.startPoint).normalize();
 
                 // 2. Create a rotation that aligns the default z-direction with our segment direction
-                this.mesh.lookAt(this.mesh.position.clone().add(segmentDir));
+                this.mesh.lookAt(lookTarget.copy(this.mesh.position).add(segmentDir));
 
                 // 3. Add 90 degrees Y rotation to make the plane perpendicular to movement
                 this.mesh.rotateY(Math.PI / 2);
@@ -235,9 +238,9 @@ export class TrailSegment {
             this.geometry.dispose()
         }
 
-        // Dispose material (it's a clone, so safe to dispose)
-        if (this.mesh.material instanceof THREE.Material) {
-            this.mesh.material.dispose()
+        // Only the active segment owns its material (a clone); inactive ones share it
+        if (this.isActive) {
+            (this.mesh.material as THREE.Material).dispose()
         }
     }
 }
@@ -249,14 +252,11 @@ export class TrailManager {
     segments: TrailSegment[] = []
     activeSegment: TrailSegment | null = null
     scene: THREE.Scene
-    private segmentCount = 0
     private materials: TrailMaterials
-    private isLocal: boolean
 
     // Without a color, the shared cached materials are used (local player)
     constructor(scene: THREE.Scene, color?: number) {
         this.scene = scene
-        this.isLocal = color === undefined
         this.materials = color === undefined
             ? initTrailMaterials(new THREE.Color(DEFAULT_TRAIL_COLOR))
             : buildTrailMaterials(new THREE.Color(color))
@@ -298,10 +298,6 @@ export class TrailManager {
 
         // Add to segment list
         this.segments.push(this.activeSegment)
-        this.segmentCount++
-
-        // Update memory manager
-        if (this.isLocal) memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -331,10 +327,6 @@ export class TrailManager {
 
         // Add to segment list
         this.segments.push(this.activeSegment)
-        this.segmentCount++
-
-        // Update memory manager
-        if (this.isLocal) memoryManager.updateTrailSegmentCount(this.segmentCount)
     }
 
     /**
@@ -363,29 +355,15 @@ export class TrailManager {
         // Clear arrays
         this.segments = []
         this.activeSegment = null
-        this.segmentCount = 0
-
-        // Update memory manager
-        if (this.isLocal) memoryManager.updateTrailSegmentCount(0)
 
         console.log('✅ Trail cleanup complete')
     }
 
     /**
-     * Get all segment meshes for collision detection
+     * Get all segment bounding boxes for collision detection
      */
-    getTrailMeshes(): THREE.Mesh[] {
-        return this.segments.map(segment => segment.mesh)
-    }
-
-    /**
-     * Get memory usage info for this trail manager
-     */
-    getMemoryInfo(): { segments: number, activeSegment: boolean } {
-        return {
-            segments: this.segments.length,
-            activeSegment: this.activeSegment !== null
-        }
+    getTrailBoxes(): THREE.Box3[] {
+        return this.segments.map(segment => segment.getBox())
     }
 
     /**

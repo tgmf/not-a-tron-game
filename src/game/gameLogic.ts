@@ -4,12 +4,11 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useEventStore, GameEvent } from '../stores/eventStore'
 import { checkCollision, checkProximity } from './collision'
 import { updateCameraPosition } from './camera'
-import { updateSpeedLines } from './effects'
+import { resetSpeedLines, updateSpeedLines } from './effects'
 import { updateSpeedIndicator, updateSpeedIndicatorPosition } from './ui'
 import Player from './player'
-import { memoryManager } from './memoryManager'
 import {
-  getRemoteTrailMeshes,
+  getRemoteTrailBoxes,
   isOnline,
   pickSpawnPoint,
   sendDie,
@@ -100,23 +99,18 @@ export const updateGame = (
     return
   }
 
-  // Get trail meshes for collision detection
-  const trailMeshes = sceneObjects.trailManager
-    ? sceneObjects.trailManager.getTrailMeshes()
+  // Get trail bounding boxes for collision detection
+  const trailBoxes = sceneObjects.trailManager
+    ? sceneObjects.trailManager.getTrailBoxes()
     : [];
-  const remoteTrailMeshes = getRemoteTrailMeshes()
-
-  // Update memory manager with current trail count
-  if (sceneObjects.trailManager) {
-    memoryManager.updateTrailSegmentCount(sceneObjects.trailManager.segments.length)
-  }
+  const remoteTrailBoxes = getRemoteTrailBoxes()
 
   // Check proximity to walls or trails for speed boost
-  // (own trail last: checkProximity skips the final two segments to avoid self-detection)
   const isNearWallOrTrail = checkProximity(
     player,
     sceneObjects.walls || [],
-    [...remoteTrailMeshes, ...trailMeshes]
+    trailBoxes,
+    remoteTrailBoxes
   )
 
   // Get current speed settings
@@ -151,9 +145,9 @@ export const updateGame = (
   const collisionResult = checkCollision(
     player,
     sceneObjects.walls || [],
-    trailMeshes,
+    trailBoxes,
     undefined,
-    remoteTrailMeshes
+    remoteTrailBoxes
   )
 
   if (collisionResult.collided) {
@@ -213,7 +207,7 @@ const updateTrail = (
   if (!sceneObjects.trailManager) return;
 
   const trailManager = sceneObjects.trailManager;
-  const playerPosition = player.object.position.clone();
+  const playerPosition = player.object.position;
   const playerDirection = usePlayerStore().direction;
 
   // If this is the first update, start a new trail
@@ -265,9 +259,6 @@ export const resetGame = (player: Player, sceneObjects: any) => {
 
   console.log('🎮 Starting new game...')
 
-  // MEMORY CLEANUP - This is the key addition!
-  memoryManager.cleanupBetweenGames(sceneObjects)
-
   // Reset game state (before positioning: it resets the player store)
   gameStore.startGame()
 
@@ -287,9 +278,13 @@ export const resetGame = (player: Player, sceneObjects: any) => {
     )
   }
 
-  // Clear all trails using the TrailManager (already done in memory cleanup, but ensuring it's called)
+  // Clear the previous trail
   if (sceneObjects.trailManager) {
     sceneObjects.trailManager.clearTrail();
+  }
+
+  if (sceneObjects.speedLines) {
+    resetSpeedLines(sceneObjects.speedLines)
   }
 
   // Reset speed indicator with visibility based on player movement

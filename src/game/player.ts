@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { usePlayerStore } from '../stores/playerStore'
+import { DEFAULT_TRAIL_COLOR } from './trail'
 
 export const BIKE_MODEL_PATH = `${import.meta.env.BASE_URL}models/light_cycle.glb`
 
@@ -28,13 +29,41 @@ export const loadBikeModel = async (path: string): Promise<THREE.Object3D | null
 export const createFallbackBike = (color = 0x00ffff): THREE.Object3D => {
   const geometry = new THREE.BoxGeometry(1, 0.5, 2)
   const material = new THREE.MeshPhongMaterial({ color })
-  return new THREE.Mesh(geometry, material)
+  const bike = new THREE.Mesh(geometry, material)
+  bike.userData.ownMaterial = true
+  return bike
+}
+
+const BIKE_SATURATION = 0.8
+const BIKE_LIGHTNESS = 0.5
+const hsl = { h: 0, s: 0, l: 0 }
+
+// Paint the bike in the hue of its trail color
+export const paintBike = (bike: THREE.Object3D, trailColor: number) => {
+  new THREE.Color(trailColor).getHSL(hsl)
+  bike.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    // Model clones share the cached model's material: give each bike its own
+    if (!child.userData.ownMaterial) {
+      child.material = child.material.clone()
+      child.userData.ownMaterial = true
+    }
+    child.material.color.setHSL(hsl.h, BIKE_SATURATION, BIKE_LIGHTNESS)
+  })
+}
+
+// Dispose the materials paintBike gave this bike
+export const disposeBikePaint = (bike: THREE.Object3D) => {
+  bike.traverse((child) => {
+    if (child instanceof THREE.Mesh && child.userData.ownMaterial) child.material.dispose()
+  })
 }
 
 export default class Player {
   object: THREE.Object3D
   model: THREE.Object3D | null
   direction: THREE.Vector3
+  color = DEFAULT_TRAIL_COLOR
 
   constructor() {
     this.object = new THREE.Object3D()
@@ -50,7 +79,13 @@ export default class Player {
 
     this.model = model
     this.model.rotation.y = Math.PI
+    paintBike(this.model, this.color)
     this.object.add(this.model)
+  }
+
+  setColor(color: number) {
+    this.color = color
+    if (this.model) paintBike(this.model, color)
   }
 
   rotate(angle: number) {
@@ -79,20 +114,7 @@ export default class Player {
     }
 
     // Calculate new position
-    const movement = this.direction.clone().multiplyScalar(speed)
-    this.object.position.add(movement)
-
-    // Try to update player store with new position
-    try {
-      const playerStore = usePlayerStore()
-      playerStore.updatePosition({
-        x: this.object.position.x,
-        y: this.object.position.y,
-        z: this.object.position.z
-      })
-    } catch (error) {
-      console.warn("Failed to update player store position", error)
-    }
+    this.object.position.addScaledVector(this.direction, speed)
   }
 
   resetPosition(position = new THREE.Vector3(0, 0, 0), direction = new THREE.Vector3(0, 0, 1)) {

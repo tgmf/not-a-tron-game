@@ -22,9 +22,12 @@ export const updateSpeedIndicator = (
 ) => {
   if (!speedIndicator) return
 
-  // Redraw into the existing canvas instead of allocating a new GPU texture every frame
+  // Redraw into the existing canvas, and only when what it shows has changed
   const texture = speedIndicator.material.map
   if (texture instanceof THREE.CanvasTexture) {
+    const shown = displayKey(speed, maxPossibleSpeed, isMaxSpeed)
+    if (texture.userData.shown === shown) return
+    texture.userData.shown = shown
     drawSpeedIndicator(texture.image as HTMLCanvasElement, speed, maxPossibleSpeed, isMaxSpeed)
     texture.needsUpdate = true
     return
@@ -41,9 +44,13 @@ export const updateSpeedIndicatorPosition = (
 ) => {
   if (!speedIndicator || !player) return
 
-  const offset = new THREE.Vector3(0, 2, 0)
-  speedIndicator.position.copy(player.position.clone().add(offset))
+  speedIndicator.position.copy(player.position)
+  speedIndicator.position.y += 2
 }
+
+// What the indicator displays: the speed text and the bar width in whole pixels
+const displayKey = (speed: number, maxSpeed: number, isMaxSpeed: boolean) =>
+  `${isMaxSpeed}|${(880 * speed).toFixed(0)}|${Math.round(100 * Math.min(speed / maxSpeed, 1))}`
 
 // Create a texture for the speed indicator with the current speed
 const createSpeedIndicatorTexture = (speed: number, maxSpeed: number = 10, isMaxSpeed: boolean = false): THREE.Texture => {
@@ -80,7 +87,7 @@ const drawSpeedIndicator = (canvas: HTMLCanvasElement, speed: number, maxSpeed: 
     context.fillText(`${(880 * speed).toFixed(0)}p/s`, 10, 40)
 
     // Draw speed bar
-    context.fillRect(10, 50, 100 * speedPercentage, 10)
+    context.fillRect(10, 50, Math.round(100 * speedPercentage), 10)
 
     // Draw speed bar outline
     context.strokeStyle = '#FFFFFF'

@@ -2,6 +2,8 @@
     <div class="about-panel">
         <h3>About</h3>
 
+        <p class="credit">game by <a href="tgmf.st" target="_blank" rel="noopener">tgmf</a></p>
+
         <p class="credit">
             Bike model based on
             <a href="https://sketchfab.com/3d-models/light-cycle-1ad3e8ebd7c147f28ba9ffcaf56d693b" target="_blank" rel="noopener">"Light cycle"</a>

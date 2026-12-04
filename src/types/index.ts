@@ -479,7 +479,7 @@ export type {
 // Complete game state (useful for debugging/serialization)
 export type CompleteGameState = {
     game: Pick<GameStore, 'isPlaying' | 'score' | 'highScore' | 'gameTime'>
-    player: Pick<PlayerStore, 'position' | 'direction' | 'isMoving' | 'currentSpeed' | 'maxSpeed'>
+    player: Pick<PlayerStore, 'direction' | 'isMoving' | 'currentSpeed' | 'maxSpeed'>
     settings: Pick<SettingsStore, 'gameSpeed' | 'baseSpeed' | 'maxSpeed' | 'accelerationRate'>
 }
 

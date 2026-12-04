@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { TrailManager } from './trail'
-import { BIKE_MODEL_PATH, createFallbackBike, loadBikeModel } from './player'
+import { BIKE_MODEL_PATH, createFallbackBike, disposeBikePaint, loadBikeModel, paintBike } from './player'
 
 /**
  * Another player's bike and trail, driven by network messages.
@@ -26,6 +26,7 @@ export class RemotePlayer {
 
     loadBikeModel(BIKE_MODEL_PATH).then((model) => {
       const bike = model ?? createFallbackBike(color)
+      paintBike(bike, color)
       bike.rotation.y = Math.PI
       this.object.add(bike)
     })
@@ -96,11 +97,12 @@ export class RemotePlayer {
     if (!this.alive || !this.moving) return
     const elapsed = (now - this.baseTime) / 1000
     this.object.position.copy(this.basePosition).addScaledVector(this.direction, this.speed * elapsed)
-    this.trail.updateTrail(this.object.position.clone())
+    this.trail.updateTrail(this.object.position)
   }
 
   dispose() {
     this.scene.remove(this.object)
+    disposeBikePaint(this.object)
     this.trail.dispose()
   }
 }

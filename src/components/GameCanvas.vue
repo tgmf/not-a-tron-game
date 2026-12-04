@@ -21,7 +21,6 @@ import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
 import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
-import { initMemoryManagement } from '../game/memoryManager';
 
 export default defineComponent({
     name: 'GameCanvas',
@@ -125,9 +124,6 @@ export default defineComponent({
 
         // Initialize the game
         onMounted(() => {
-            // Initialize memory management system first
-            initMemoryManagement();
-
             // Initialize Three.js scene
             sceneObjects.value = initThree();
 
