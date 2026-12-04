@@ -25,9 +25,7 @@ export interface MemoryStats {
 export class MemoryManager {
     private static instance: MemoryManager
     private stats: MemoryStats
-    private debugElement: HTMLElement | null = null
     private cleanupCallbacks: Array<() => void> = []
-    private isDebugVisible = false
     private isInitialized = false
 
     constructor() {
@@ -41,7 +39,6 @@ export class MemoryManager {
             lastCleanup: Date.now(),
             gamesPlayed: 0
         }
-        this.createDebugUI()
     }
 
     static getInstance(): MemoryManager {
@@ -69,9 +66,6 @@ export class MemoryManager {
 
         // Register global cleanup callbacks
         this.registerGlobalCleanups()
-
-        // Check browser support
-        this.checkMemorySupport()
 
         this.isInitialized = true
         console.log('✅ Memory management system initialized')
@@ -129,38 +123,6 @@ export class MemoryManager {
         return hasMemoryAPI || hasGC
     }
 
-    /**
-     * Enable debug mode with additional memory tracking
-     */
-    enableDebugMode(): void {
-        // Log memory status every 10 seconds
-        setInterval(() => this.logMemoryStatus(), 10000)
-
-        // Show memory debug display
-        this.toggleDebugDisplay()
-
-        // Add global keyboard shortcuts
-        document.addEventListener('keydown', (event) => {
-            if (event.ctrlKey && event.shiftKey) {
-                switch (event.code) {
-                    case 'KeyM':
-                        this.logMemoryStatus()
-                        event.preventDefault()
-                        break
-                    case 'KeyC':
-                        this.forceGarbageCollection()
-                        event.preventDefault()
-                        break
-                }
-            }
-        })
-
-        console.log('🐛 Memory debug mode enabled')
-        console.log('  Ctrl+Shift+M: Log memory status')
-        console.log('  Ctrl+Shift+C: Force garbage collection')
-        console.log('  M: Toggle memory debug display')
-    }
-
     // =========================================================================
     // CLEANUP METHODS
     // =========================================================================
@@ -204,8 +166,6 @@ export class MemoryManager {
 
         const cleanupTime = performance.now() - startTime
         console.log(`✅ Memory cleanup completed in ${cleanupTime.toFixed(2)}ms`)
-
-        this.updateDebugDisplay()
     }
 
     /**
@@ -342,95 +302,6 @@ export class MemoryManager {
     }
 
     // =========================================================================
-    // DEBUG UI
-    // =========================================================================
-
-    /**
-     * Create debug UI
-     */
-    private createDebugUI(): void {
-        this.debugElement = document.createElement('div')
-        this.debugElement.id = 'memory-debug'
-        this.debugElement.style.cssText = `
-      position: fixed;
-      top: 70px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: #00ff00;
-      font-family: 'Courier New', monospace;
-      font-size: 12px;
-      padding: 10px;
-      border-radius: 4px;
-      border: 1px solid #00ff00;
-      z-index: 1000;
-      min-width: 200px;
-      display: none;
-    `
-        document.body.appendChild(this.debugElement)
-
-        // Update every second
-        setInterval(() => {
-            if (this.isDebugVisible) {
-                this.updateStats()
-                this.updateDebugDisplay()
-            }
-        }, 1000)
-    }
-
-    /**
-     * Update debug display
-     */
-    private updateDebugDisplay(): void {
-        if (!this.debugElement) return
-
-        const formatBytes = (bytes?: number) => {
-            if (!bytes) return 'N/A'
-            const mb = bytes / 1024 / 1024
-            return `${mb.toFixed(1)} MB`
-        }
-
-        const timeSinceCleanup = Date.now() - this.stats.lastCleanup
-        const secondsSinceCleanup = Math.floor(timeSinceCleanup / 1000)
-
-        this.debugElement.innerHTML = `
-      <div style="color: #00ffff; font-weight: bold; margin-bottom: 5px;">MEMORY DEBUG</div>
-      
-      <div style="color: #ffff00;">Game Stats:</div>
-      <div>Games Played: ${this.stats.gamesPlayed}</div>
-      <div>Last Cleanup: ${secondsSinceCleanup}s ago</div>
-      
-      <div style="color: #ffff00; margin-top: 8px;">Three.js Resources:</div>
-      <div>Geometries: ${this.stats.geometries}</div>
-      <div>Materials: ${this.stats.materials}</div>
-      <div>Textures: ${this.stats.textures}</div>
-      <div>Trail Segments: ${this.stats.trailSegments}</div>
-      
-      <div style="color: #ffff00; margin-top: 8px;">Browser Memory:</div>
-      <div>Used: ${formatBytes(this.stats.usedJSHeapSize)}</div>
-      <div>Total: ${formatBytes(this.stats.totalJSHeapSize)}</div>
-      
-      <div style="color: #888; margin-top: 8px; font-size: 10px;">
-        Press 'M' to toggle this display
-      </div>
-    `
-    }
-
-    /**
-     * Toggle debug display
-     */
-    toggleDebugDisplay(): void {
-        this.isDebugVisible = !this.isDebugVisible
-        if (this.debugElement) {
-            this.debugElement.style.display = this.isDebugVisible ? 'block' : 'none'
-        }
-
-        if (this.isDebugVisible) {
-            this.updateStats()
-            this.updateDebugDisplay()
-        }
-    }
-
-    // =========================================================================
     // UTILITY METHODS
     // =========================================================================
 
@@ -450,10 +321,6 @@ export class MemoryManager {
      * Dispose of the memory manager itself
      */
     dispose(): void {
-        if (this.debugElement) {
-            document.body.removeChild(this.debugElement)
-            this.debugElement = null
-        }
         this.cleanupCallbacks = []
         this.isInitialized = false
     }
@@ -472,13 +339,6 @@ export const memoryManager = MemoryManager.getInstance()
  */
 export const initMemoryManagement = (): void => {
     memoryManager.initialize()
-}
-
-/**
- * Enable debug mode with additional memory tracking
- */
-export const enableMemoryDebugMode = (): void => {
-    memoryManager.enableDebugMode()
 }
 
 /**

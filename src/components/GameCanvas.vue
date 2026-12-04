@@ -16,13 +16,12 @@
 import { defineComponent, onMounted, onUnmounted, ref, shallowRef, nextTick, watch } from 'vue';
 import { useGameStore } from '../stores/gameStore';
 import { usePlayerStore } from '../stores/playerStore';
-import { useSettingsStore } from '../stores/settingsStore';
 import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
 import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
 import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
-import { initMemoryManagement, enableMemoryDebugMode } from '../game/memoryManager';
+import { initMemoryManagement } from '../game/memoryManager';
 
 export default defineComponent({
     name: 'GameCanvas',
@@ -30,7 +29,6 @@ export default defineComponent({
         // Get stores
         const gameStore = useGameStore();
         const playerStore = usePlayerStore();
-        const settingsStore = useSettingsStore();
         const eventStore = useEventStore();
 
         // Scene objects reference (shallow: Three.js objects must not be wrapped in reactive proxies)
@@ -83,8 +81,8 @@ export default defineComponent({
             const delta = Math.min((time - lastTime) / 1000, MAX_FRAME_DELTA);
             lastTime = time;
 
-            // Update game state in fixed steps, scaled by the game speed setting
-            accumulator += delta * settingsStore.gameSpeed;
+            // Update game state in fixed steps
+            accumulator += delta;
             while (accumulator >= FIXED_STEP) {
                 accumulator -= FIXED_STEP;
                 if (gameStore.isPlaying) {
@@ -129,11 +127,6 @@ export default defineComponent({
         onMounted(() => {
             // Initialize memory management system first
             initMemoryManagement();
-
-            // Enable debug mode in development
-            if (import.meta.env.DEV) {
-                enableMemoryDebugMode();
-            }
 
             // Initialize Three.js scene
             sceneObjects.value = initThree();

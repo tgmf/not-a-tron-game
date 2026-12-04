@@ -2,9 +2,9 @@
   <GameCanvas />
   <ScoreDisplay />
   <GameControls />
-  <SettingsPanel v-if="showSettings" @close="toggleSettings" />
-  <button class="settings-button" @click="toggleSettings">
-    <span v-if="!showSettings">⚙️ Settings</span>
+  <AboutPanel v-if="showAbout" @close="toggleAbout" />
+  <button class="about-button" @click="toggleAbout">
+    <span v-if="!showAbout">ⓘ About</span>
     <span v-else>✕ Close</span>
   </button>
 </template>
@@ -14,7 +14,7 @@ import { defineComponent, ref } from 'vue';
 import GameCanvas from './components/GameCanvas.vue';
 import ScoreDisplay from './components/ScoreDisplay.vue';
 import GameControls from './components/GameControls.vue';
-import SettingsPanel from './components/SettingsPanel.vue';
+import AboutPanel from './components/AboutPanel.vue';
 
 export default defineComponent({
   name: 'App',
@@ -22,18 +22,18 @@ export default defineComponent({
     GameCanvas,
     ScoreDisplay,
     GameControls,
-    SettingsPanel
+    AboutPanel
   },
   setup() {
-    const showSettings = ref(false);
+    const showAbout = ref(false);
 
-    const toggleSettings = () => {
-      showSettings.value = !showSettings.value;
+    const toggleAbout = () => {
+      showAbout.value = !showAbout.value;
     };
 
     return {
-      showSettings,
-      toggleSettings
+      showAbout,
+      toggleAbout
     };
   }
 });
@@ -58,7 +58,7 @@ body {
   position: relative;
 }
 
-.settings-button {
+.about-button {
   position: absolute;
   top: 20px;
   left: 20px;
@@ -72,7 +72,7 @@ body {
   z-index: 100;
 }
 
-.settings-button:hover {
+.about-button:hover {
   background-color: rgba(0, 0, 0, 0.7);
 }
 </style>

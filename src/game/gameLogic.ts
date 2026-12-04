@@ -71,18 +71,6 @@ export const handleKeyDown = (
         eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
       }
       break
-
-    case 'KeyM':
-      // Toggle memory debug display
-      memoryManager.toggleDebugDisplay()
-      break
-
-    case 'KeyG':
-      // Force garbage collection (if available)
-      if (event.ctrlKey) {
-        memoryManager.forceGarbageCollection()
-      }
-      break
   }
 }
 

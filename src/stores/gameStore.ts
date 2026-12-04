@@ -2,11 +2,30 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePlayerStore } from './playerStore'
 
+// High score is kept in the browser between visits
+const HIGH_SCORE_KEY = 'notatron.highScore'
+
+const loadHighScore = (): number => {
+  try {
+    return Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0
+  } catch {
+    return 0 // storage unavailable (e.g. blocked in private mode)
+  }
+}
+
+const saveHighScore = (value: number) => {
+  try {
+    localStorage.setItem(HIGH_SCORE_KEY, String(value))
+  } catch {
+    // storage unavailable: the high score just won't persist
+  }
+}
+
 export const useGameStore = defineStore('game', () => {
   // State
   const isPlaying = ref(false)
   const score = ref(0)
-  const highScore = ref(0)
+  const highScore = ref(loadHighScore())
   const gameTime = ref(0)
 
   // Get other stores
@@ -32,6 +51,7 @@ export const useGameStore = defineStore('game', () => {
     // Update high score if needed
     if (score.value > highScore.value) {
       highScore.value = score.value
+      saveHighScore(highScore.value)
     }
   }
 

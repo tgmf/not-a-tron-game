@@ -5,7 +5,6 @@ import { RemotePlayer } from './remotePlayer'
 import { getArenaHalfSize, setArenaTargetSize } from './gameInit'
 import { useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
-import { useSettingsStore } from '../stores/settingsStore'
 
 // Relay URL, e.g. wss://not-a-tron-relay.<account>.workers.dev/ws. Unset = single player.
 const SERVER_URL: string | undefined = import.meta.env.VITE_MP_SERVER_URL
@@ -37,7 +36,7 @@ const send = (message: object) => {
 }
 
 // Local speed is per 60Hz step; the network uses units per second
-const localSpeed = () => usePlayerStore().currentSpeed * 60 * useSettingsStore().gameSpeed
+const localSpeed = () => usePlayerStore().currentSpeed * 60
 
 export const isOnline = () => localId !== null
 
