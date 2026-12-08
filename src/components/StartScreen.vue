@@ -2,6 +2,9 @@
     <div class="start-screen">
         <div class="panel">
             <h1>not a tron</h1>
+            <p v-if="gameStore.onlineCount" class="online">
+                ● {{ gameStore.onlineCount }} {{ gameStore.onlineCount === 1 ? 'player' : 'players' }} online
+            </p>
 
             <label class="name">
                 <span>Name <span class="optional">(optional)</span></span>
@@ -141,6 +144,12 @@ h1 {
 
 h3 {
     margin-bottom: 0.5rem;
+}
+
+.online {
+    margin: -0.5rem 0 1rem;
+    text-align: center;
+    color: #69f0ae;
 }
 
 ul,

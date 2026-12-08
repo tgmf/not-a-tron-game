@@ -31,6 +31,11 @@ const remotes = new Map<string, RemotePlayer>()
 const toVec2 = (v: THREE.Vector3): Vec2 => [Math.round(v.x * 100) / 100, Math.round(v.z * 100) / 100]
 const toVec3 = ([x, z]: Vec2) => new THREE.Vector3(x, 0, z)
 
+// Players in the arena, us included (0 when offline)
+const updateOnlineCount = () => {
+  useGameStore().onlineCount = localId ? remotes.size + 1 : 0
+}
+
 const send = (message: object) => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
@@ -52,6 +57,7 @@ const connect = () => {
   socket.onclose = () => {
     removeAllRemotes()
     localId = null
+    updateOnlineCount()
     setArenaTargetSize(SOLO_ARENA_HALF_SIZE)
     if (local) reconnectTimer = window.setTimeout(connect, RECONNECT_DELAY)
   }
@@ -86,6 +92,7 @@ const handleMessage = (msg: any) => {
       local.trailManager.setColor(msg.color)
       local.player.setColor(msg.color)
       msg.peers.forEach((peer: { id: string; color: number }) => addRemote(peer.id, peer.color))
+      updateOnlineCount()
       setArenaTargetSize(msg.arena)
       useGameStore().leaderboard = msg.scores ?? []
 
@@ -101,12 +108,14 @@ const handleMessage = (msg: any) => {
     }
     case 'join':
       addRemote(msg.id, msg.color)
+      updateOnlineCount()
       setArenaTargetSize(msg.arena)
       sendSnapshot(msg.id)
       break
     case 'leave':
       remote?.dispose()
       remotes.delete(msg.id)
+      updateOnlineCount()
       setArenaTargetSize(msg.arena)
       break
     case 'spawn':
