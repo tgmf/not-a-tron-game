@@ -1,7 +1,6 @@
 <template>
   <GameCanvas />
   <ScoreDisplay />
-  <GameControls />
   <AboutPanel v-if="showAbout" @close="toggleAbout" />
   <button class="about-button" @click="toggleAbout">
     <span v-if="!showAbout">ⓘ About</span>
@@ -13,7 +12,6 @@
 import { defineComponent, ref } from 'vue';
 import GameCanvas from './components/GameCanvas.vue';
 import ScoreDisplay from './components/ScoreDisplay.vue';
-import GameControls from './components/GameControls.vue';
 import AboutPanel from './components/AboutPanel.vue';
 
 export default defineComponent({
@@ -21,7 +19,6 @@ export default defineComponent({
   components: {
     GameCanvas,
     ScoreDisplay,
-    GameControls,
     AboutPanel
   },
   setup() {

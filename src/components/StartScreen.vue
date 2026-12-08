@@ -1,0 +1,155 @@
+<template>
+    <div class="start-screen">
+        <div class="panel">
+            <h1>not a tron</h1>
+
+            <label class="name">
+                Name <span class="optional">(optional)</span>
+                <input v-model="name" maxlength="16" placeholder="Anonymous" @input="saveName" @keydown.enter="play" />
+            </label>
+
+            <p class="high-score">High score: {{ Math.floor(gameStore.highScore).toLocaleString() }}</p>
+
+            <h3>Controls</h3>
+            <ul>
+                <li><strong>Space:</strong> Start/Pause</li>
+                <li><strong>Left Arrow:</strong> Turn Left</li>
+                <li><strong>Right Arrow:</strong> Turn Right</li>
+            </ul>
+
+            <div class="buttons">
+                <button class="share" @click="share">{{ copied ? 'Link copied!' : 'Invite players' }}</button>
+                <button class="play" @click="play">{{ gameStore.score > 0 ? 'Resume' : 'Play' }}</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script lang="ts">
+import { defineComponent, ref } from 'vue';
+import { useGameStore } from '../stores/gameStore';
+
+export default defineComponent({
+    name: 'StartScreen',
+    emits: ['play'],
+    setup(_, { emit }) {
+        const gameStore = useGameStore();
+        const name = ref(gameStore.playerName);
+        const copied = ref(false);
+
+        const share = async () => {
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+                copied.value = true;
+                window.setTimeout(() => (copied.value = false), 2000);
+            } catch {
+                // clipboard unavailable (e.g. insecure context): nothing to do
+            }
+            // Give the keyboard back to the game so Space still starts
+            document.getElementById('game-canvas')?.focus();
+        };
+
+        // Keyboard focus stays on the game canvas, so Space starts/resumes as usual
+        const play = () => emit('play');
+
+        // Save the name as it's typed, so Space-to-start doesn't lose it
+        const saveName = () => gameStore.setPlayerName(name.value);
+
+        return { gameStore, name, copied, share, play, saveName };
+    }
+});
+</script>
+
+<style scoped>
+.start-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.4);
+    z-index: 50; /* above score/controls, below the About button and panel */
+}
+
+.panel {
+    background-color: rgba(0, 0, 0, 0.85);
+    color: white;
+    padding: 2rem;
+    border-radius: 8px;
+    min-width: 300px;
+    max-width: 420px;
+}
+
+h1 {
+    margin-top: 0;
+    text-align: center;
+    color: #ce93d8;
+    letter-spacing: 0.1em;
+}
+
+h3 {
+    margin-bottom: 0.5rem;
+}
+
+ul {
+    padding-left: 1.2rem;
+    margin: 0;
+}
+
+.name {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.optional {
+    color: #aaa;
+    font-size: 0.85em;
+}
+
+input {
+    background: #222;
+    color: white;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 0.5rem;
+    font-size: 1rem;
+}
+
+.high-score {
+    color: #ffeb3b;
+    font-weight: bold;
+}
+
+.buttons {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+button {
+    color: white;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.share {
+    background-color: #444;
+}
+
+.share:hover {
+    background-color: #555;
+}
+
+.play {
+    background-color: #9c27b0;
+}
+
+.play:hover {
+    background-color: #7b1fa2;
+}
+</style>

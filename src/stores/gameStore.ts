@@ -2,8 +2,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePlayerStore } from './playerStore'
 
-// High score is kept in the browser between visits
+// High score and player name are kept in the browser between visits
 const HIGH_SCORE_KEY = 'notatron.highScore'
+const PLAYER_NAME_KEY = 'notatron.playerName'
 
 const loadHighScore = (): number => {
   try {
@@ -21,12 +22,29 @@ const saveHighScore = (value: number) => {
   }
 }
 
+const loadPlayerName = (): string => {
+  try {
+    return localStorage.getItem(PLAYER_NAME_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+const savePlayerName = (value: string) => {
+  try {
+    localStorage.setItem(PLAYER_NAME_KEY, value)
+  } catch {
+    // storage unavailable: the name just won't persist
+  }
+}
+
 export const useGameStore = defineStore('game', () => {
   // State
   const isPlaying = ref(false)
   const score = ref(0)
   const highScore = ref(loadHighScore())
   const gameTime = ref(0)
+  const playerName = ref(loadPlayerName())
 
   // Get other stores
   const playerStore = usePlayerStore()
@@ -59,6 +77,11 @@ export const useGameStore = defineStore('game', () => {
     startGame()
   }
 
+  function setPlayerName(name: string) {
+    playerName.value = name.trim()
+    savePlayerName(playerName.value)
+  }
+
   function incrementScore(amount: number) {
     score.value += amount
   }
@@ -75,6 +98,7 @@ export const useGameStore = defineStore('game', () => {
     score,
     highScore,
     gameTime,
+    playerName,
     // Getters
     isGameOver,
     playerDirection,
@@ -83,6 +107,7 @@ export const useGameStore = defineStore('game', () => {
     startGame,
     endGame,
     resetGame,
+    setPlayerName,
     incrementScore,
     updateGameTime
   }

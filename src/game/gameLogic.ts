@@ -17,6 +17,24 @@ import {
   sendTurn
 } from './multiplayer'
 
+// Start/pause the bike (Space, or Play on the start screen)
+export const toggleMoving = (sceneObjects: any) => {
+  const playerStore = usePlayerStore()
+
+  playerStore.setMoving(!playerStore.isMoving)
+  if (useGameStore().isPlaying) sendState()
+
+  // Show/hide speed indicator based on movement state
+  if (sceneObjects.speedIndicator) {
+    sceneObjects.speedIndicator.visible = playerStore.isMoving;
+  }
+
+  useEventStore().emit(
+    playerStore.isMoving ? GameEvent.PLAYER_MOVE : GameEvent.PLAYER_MOVE,
+    { isMoving: playerStore.isMoving }
+  )
+}
+
 // Handle keyboard input
 export const handleKeyDown = (
   event: KeyboardEvent,
@@ -28,19 +46,7 @@ export const handleKeyDown = (
 
   switch (event.code) {
     case 'Space':
-      // Toggle movement
-      playerStore.setMoving(!playerStore.isMoving)
-      if (useGameStore().isPlaying) sendState()
-
-      // Show/hide speed indicator based on movement state
-      if (sceneObjects.speedIndicator) {
-        sceneObjects.speedIndicator.visible = playerStore.isMoving;
-      }
-
-      eventStore.emit(
-        playerStore.isMoving ? GameEvent.PLAYER_MOVE : GameEvent.PLAYER_MOVE,
-        { isMoving: playerStore.isMoving }
-      )
+      toggleMoving(sceneObjects)
       break
 
     case 'ArrowLeft':

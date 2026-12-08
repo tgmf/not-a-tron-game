@@ -1,6 +1,7 @@
 <template>
     <div>
         <div id="game-canvas" tabindex="0" @keydown="handleKeyInput"></div>
+        <StartScreen v-if="gameStore.isPlaying && !playerStore.isMoving" @play="play" />
         <div v-if="gameStore.isGameOver" class="game-over">
             <h2>Game Over!</h2>
             <p>Your score: {{ Math.floor(gameStore.score) }}</p>
@@ -20,10 +21,12 @@ import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
 import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
-import { handleKeyDown, updateGame, resetGame } from '../game/gameLogic';
+import { handleKeyDown, updateGame, resetGame, toggleMoving } from '../game/gameLogic';
+import StartScreen from './StartScreen.vue';
 
 export default defineComponent({
     name: 'GameCanvas',
+    components: { StartScreen },
     setup() {
         // Get stores
         const gameStore = useGameStore();
@@ -58,6 +61,13 @@ export default defineComponent({
             if (!sceneObjects.value) return;
             resetGame(sceneObjects.value.player, sceneObjects.value);
             // The Play Again button is about to disappear; give keyboard focus back to the game
+            document.getElementById('game-canvas')?.focus();
+        };
+
+        // Start/resume from the start screen
+        const play = () => {
+            if (!sceneObjects.value || playerStore.isMoving) return;
+            toggleMoving(sceneObjects.value);
             document.getElementById('game-canvas')?.focus();
         };
 
@@ -174,6 +184,7 @@ export default defineComponent({
             playerStore,
             handleKeyInput,
             restartGame,
+            play,
             playAgainButton
         };
     }
