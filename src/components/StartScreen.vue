@@ -33,6 +33,9 @@
 
             <div class="buttons">
                 <button class="share" @click="share">{{ copied ? 'Link copied!' : 'Invite players' }}</button>
+                <button v-if="canFullscreen" class="fullscreen" @click="toggleFullscreen">
+                    {{ isFullscreen ? 'Exit fullscreen' : 'Fullscreen' }}
+                </button>
                 <button class="play" @click="play">{{ gameStore.score > 0 ? 'Resume' : 'Play' }}</button>
             </div>
         </div>
@@ -40,7 +43,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import { useGameStore } from '../stores/gameStore';
 
 export default defineComponent({
@@ -63,13 +66,30 @@ export default defineComponent({
             document.getElementById('game-canvas')?.focus();
         };
 
+        // Fullscreen hides the mobile browser UI (not supported on iPhone, so the button hides there)
+        const canFullscreen = document.fullscreenEnabled;
+        const isFullscreen = ref(!!document.fullscreenElement);
+        const onFullscreenChange = () => (isFullscreen.value = !!document.fullscreenElement);
+        onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
+        onUnmounted(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
+
+        const toggleFullscreen = async () => {
+            try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else await document.documentElement.requestFullscreen();
+            } catch {
+                // refused by the browser: stay as we are
+            }
+            document.getElementById('game-canvas')?.focus();
+        };
+
         // Keyboard focus stays on the game canvas, so Space starts/resumes as usual
         const play = () => emit('play');
 
         // Save the name as it's typed, so Space-to-start doesn't lose it
         const saveName = () => gameStore.setPlayerName(name.value);
 
-        return { gameStore, name, copied, share, play, saveName };
+        return { gameStore, name, copied, share, canFullscreen, isFullscreen, toggleFullscreen, play, saveName };
     }
 });
 </script>
@@ -158,6 +178,7 @@ input {
 
 .buttons {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 1rem;
     margin-top: 1.5rem;
@@ -172,11 +193,13 @@ button {
     cursor: pointer;
 }
 
-.share {
+.share,
+.fullscreen {
     background-color: #444;
 }
 
-.share:hover {
+.share:hover,
+.fullscreen:hover {
     background-color: #555;
 }
 
