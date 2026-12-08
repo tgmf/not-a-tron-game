@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#0b0014"/>
+  <g fill="none" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- glow -->
+    <path d="M12 56V22H40" stroke="#ff00ff" stroke-width="11" opacity=".3"/>
+    <path d="M52 8V42H24" stroke="#00ffff" stroke-width="11" opacity=".3"/>
+    <!-- trails -->
+    <path d="M12 56V22H40" stroke="#ff00ff" stroke-width="6"/>
+    <path d="M52 8V42H24" stroke="#00ffff" stroke-width="6"/>
+  </g>
+  <!-- bikes -->
+  <rect x="38" y="17" width="10" height="10" rx="2" fill="#fff"/>
+  <rect x="16" y="37" width="10" height="10" rx="2" fill="#fff"/>
+</svg>

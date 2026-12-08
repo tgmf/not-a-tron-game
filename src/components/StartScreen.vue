@@ -55,6 +55,17 @@ export default defineComponent({
         const copied = ref(false);
 
         const share = async () => {
+            // Touch devices get the native share sheet; desktop (or a failed share) copies the link
+            const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+            if (isTouch && navigator.share) {
+                try {
+                    await navigator.share({ title: document.title, url: window.location.href });
+                    return;
+                } catch (error) {
+                    if ((error as Error).name === 'AbortError') return; // user closed the sheet
+                }
+            }
+
             try {
                 await navigator.clipboard.writeText(window.location.href);
                 copied.value = true;
