@@ -6,6 +6,12 @@ const cameraStandingOffset = new THREE.Vector3(0, 2, 3) // Camera offset from pl
 const cameraLerpFactor = 0.15 // Camera animation speed (fraction of remaining distance per 60fps frame)
 const forwardAxis = new THREE.Vector3(0, 0, 1)
 
+// Phones: follow closer so the bike isn't tiny on a small screen
+const SMALL_SCREEN_SIZE = 600 // CSS px, shortest screen side
+const SMALL_SCREEN_CAMERA_SCALE = 0.6
+const cameraOffsetScale = () =>
+  Math.min(window.innerWidth, window.innerHeight) < SMALL_SCREEN_SIZE ? SMALL_SCREEN_CAMERA_SCALE : 1
+
 export const updateCameraPosition = (
   camera: THREE.PerspectiveCamera,
   player: THREE.Object3D,
@@ -17,7 +23,7 @@ export const updateCameraPosition = (
   const idealOffset = isMoving ? cameraMovingOffset : cameraStandingOffset
 
   // Rotate the offset based on the player's current rotation
-  const rotatedOffset = idealOffset.clone().applyQuaternion(player.quaternion)
+  const rotatedOffset = idealOffset.clone().multiplyScalar(cameraOffsetScale()).applyQuaternion(player.quaternion)
 
   // Calculate the ideal camera position
   const idealPosition = player.position.clone().add(rotatedOffset)

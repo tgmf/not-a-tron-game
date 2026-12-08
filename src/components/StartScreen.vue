@@ -4,7 +4,7 @@
             <h1>not a tron</h1>
 
             <label class="name">
-                Name <span class="optional">(optional)</span>
+                <span>Name <span class="optional">(optional)</span></span>
                 <input v-model="name" maxlength="16" placeholder="Anonymous" @input="saveName" @keydown.enter="play" />
             </label>
 
@@ -108,21 +108,28 @@ export default defineComponent({
 <style scoped>
 .start-screen {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100dvh; /* the visible area, without mobile browser bars */
     display: flex;
-    align-items: center;
-    justify-content: center;
+    overflow-y: auto; /* scroll when the menu doesn't fit (phones, landscape) */
+    overscroll-behavior: contain;
+    padding: 1rem;
+    box-sizing: border-box;
     background-color: rgba(0, 0, 0, 0.4);
     z-index: 50; /* above score/controls, below the About button and panel */
 }
 
 .panel {
+    margin: auto; /* centers, but still scrolls from the top when too tall */
     background-color: rgba(0, 0, 0, 0.85);
     color: white;
     padding: 2rem;
     border-radius: 8px;
     min-width: 300px;
     max-width: 420px;
+    box-sizing: border-box;
 }
 
 h1 {
@@ -220,5 +227,36 @@ button {
 
 .play:hover {
     background-color: #7b1fa2;
+}
+
+/* Small screens: tighter layout */
+@media (max-width: 480px), (max-height: 600px) {
+    .start-screen {
+        padding: 0.5rem;
+    }
+
+    .panel {
+        padding: 1rem 1.25rem;
+        min-width: 0;
+        width: 100%;
+        font-size: 0.9rem;
+    }
+
+    h1 {
+        font-size: 1.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    h3 {
+        margin: 0.75rem 0 0.25rem;
+    }
+
+    .high-score {
+        margin: 0.5rem 0;
+    }
+
+    .buttons {
+        margin-top: 1rem;
+    }
 }
 </style>
