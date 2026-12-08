@@ -21,10 +21,14 @@
             </template>
 
             <h3>Controls</h3>
-            <ul>
+            <ul class="keys">
                 <li><strong>Space:</strong> Start/Pause</li>
                 <li><strong>Left Arrow:</strong> Turn Left</li>
                 <li><strong>Right Arrow:</strong> Turn Right</li>
+            </ul>
+            <ul class="touch">
+                <li><strong>Tap left/right half:</strong> Turn</li>
+                <li><strong>❚❚ at the top:</strong> Pause</li>
             </ul>
 
             <div class="buttons">
@@ -105,6 +109,21 @@ ul,
 ol {
     padding-left: 1.2rem;
     margin: 0;
+}
+
+/* Show the controls for the device in hand */
+.touch {
+    display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .keys {
+        display: none;
+    }
+
+    .touch {
+        display: block;
+    }
 }
 
 .leaderboard li span:last-child {

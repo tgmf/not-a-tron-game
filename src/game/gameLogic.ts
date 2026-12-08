@@ -35,46 +35,52 @@ export const toggleMoving = (sceneObjects: any) => {
   )
 }
 
+// Turn 90° left or right (arrow keys, or the touch buttons)
+export const turn = (side: 'left' | 'right', player: Player, sceneObjects: any) => {
+  const playerStore = usePlayerStore()
+  if (!playerStore.isMoving) return
+
+  // Calculate rotation angle
+  const rotationAngle = side === 'left' ? Math.PI / 2 : -Math.PI / 2
+
+  // Rotate player
+  player.rotate(rotationAngle)
+
+  // Create a turn in the trail using the TrailManager
+  if (sceneObjects.trailManager) {
+    sceneObjects.trailManager.createTurn(
+      player.object.position.clone(),
+      playerStore.direction
+    )
+  }
+
+  // Reduce speed when turning
+  const currentSpeed = playerStore.currentSpeed
+  const baseSpeed = useSettingsStore().baseSpeed
+  playerStore.setSpeed(Math.max(currentSpeed * (2 / 3), baseSpeed))
+  sendTurn()
+
+  // Emit turn event
+  useEventStore().emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
+}
+
 // Handle keyboard input
 export const handleKeyDown = (
   event: KeyboardEvent,
   player: Player,
   sceneObjects: any
 ) => {
-  const playerStore = usePlayerStore()
-  const eventStore = useEventStore()
-
   switch (event.code) {
     case 'Space':
       toggleMoving(sceneObjects)
       break
 
     case 'ArrowLeft':
+      turn('left', player, sceneObjects)
+      break
+
     case 'ArrowRight':
-      if (playerStore.isMoving) {
-        // Calculate rotation angle
-        const rotationAngle = event.code === 'ArrowLeft' ? Math.PI / 2 : -Math.PI / 2
-
-        // Rotate player
-        player.rotate(rotationAngle)
-
-        // Create a turn in the trail using the TrailManager
-        if (sceneObjects.trailManager) {
-          sceneObjects.trailManager.createTurn(
-            player.object.position.clone(),
-            playerStore.direction
-          )
-        }
-
-        // Reduce speed when turning
-        const currentSpeed = playerStore.currentSpeed
-        const baseSpeed = useSettingsStore().baseSpeed
-        playerStore.setSpeed(Math.max(currentSpeed * (2 / 3), baseSpeed))
-        sendTurn()
-
-        // Emit turn event
-        eventStore.emit(GameEvent.PLAYER_TURN, { angle: rotationAngle })
-      }
+      turn('right', player, sceneObjects)
       break
   }
 }

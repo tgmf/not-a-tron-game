@@ -2,6 +2,7 @@
     <div>
         <div id="game-canvas" tabindex="0" @keydown="handleKeyInput"></div>
         <StartScreen v-if="gameStore.isPlaying && !playerStore.isMoving" @play="play" />
+        <TouchControls v-if="gameStore.isPlaying && playerStore.isMoving" @turn="touchTurn" @pause="touchPause" />
         <div v-if="gameStore.isGameOver" class="game-over">
             <h2>Game Over!</h2>
             <p>Your score: {{ Math.floor(gameStore.score) }}</p>
@@ -21,12 +22,13 @@ import { useEventStore, GameEvent } from '../stores/eventStore';
 import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
 import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
-import { handleKeyDown, updateGame, resetGame, toggleMoving } from '../game/gameLogic';
+import { handleKeyDown, updateGame, resetGame, toggleMoving, turn } from '../game/gameLogic';
 import StartScreen from './StartScreen.vue';
+import TouchControls from './TouchControls.vue';
 
 export default defineComponent({
     name: 'GameCanvas',
-    components: { StartScreen },
+    components: { StartScreen, TouchControls },
     setup() {
         // Get stores
         const gameStore = useGameStore();
@@ -69,6 +71,17 @@ export default defineComponent({
             if (!sceneObjects.value || playerStore.isMoving) return;
             toggleMoving(sceneObjects.value);
             document.getElementById('game-canvas')?.focus();
+        };
+
+        // Touch buttons (mobile)
+        const touchTurn = (side: 'left' | 'right') => {
+            if (!sceneObjects.value) return;
+            turn(side, sceneObjects.value.player, sceneObjects.value);
+        };
+
+        const touchPause = () => {
+            if (!sceneObjects.value || !playerStore.isMoving) return;
+            toggleMoving(sceneObjects.value);
         };
 
         // Watch for game over state changes to focus the Play Again button
@@ -185,6 +198,8 @@ export default defineComponent({
             handleKeyInput,
             restartGame,
             play,
+            touchTurn,
+            touchPause,
             playAgainButton
         };
     }
