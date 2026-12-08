@@ -9,6 +9,14 @@ interface PlayerInfo {
   color: number
 }
 
+interface ScoreEntry {
+  name: string
+  score: number
+}
+
+const LEADERBOARD_SIZE = 10
+const MAX_NAME_LENGTH = 16
+
 // Neon palette handed out to players (least-used color first)
 const COLORS = [0xff00ff, 0x00ffff, 0xffff00, 0xff6600, 0x00ff66, 0x6699ff, 0xff3366, 0xccff00]
 
@@ -38,7 +46,8 @@ export class Arena extends DurableObject<Env> {
     server.serializeAttachment(me)
 
     const arena = arenaHalfSize(others.length + 1)
-    server.send(JSON.stringify({ t: 'welcome', id: me.id, color: me.color, peers: others, arena }))
+    const scores = await this.scores()
+    server.send(JSON.stringify({ t: 'welcome', id: me.id, color: me.color, peers: others, arena, scores }))
     this.broadcast({ t: 'join', id: me.id, color: me.color, arena }, server)
 
     return new Response(null, { status: 101, webSocket: client })
@@ -54,6 +63,8 @@ export class Arena extends DurableObject<Env> {
       return
     }
     if (!data || typeof data.t !== 'string' || !RELAYED_TYPES.has(data.t)) return
+
+    if (data.t === 'die') await this.recordScore(data.name, data.score)
 
     const sender = ws.deserializeAttachment() as PlayerInfo
     const { to, ...payload } = data
@@ -86,6 +97,28 @@ export class Arena extends DurableObject<Env> {
     const { id } = ws.deserializeAttachment() as PlayerInfo
     const remaining = this.ctx.getWebSockets().filter((s) => s !== ws).length
     this.broadcast({ t: 'leave', id, arena: arenaHalfSize(remaining) }, ws)
+  }
+
+  private async scores(): Promise<ScoreEntry[]> {
+    return (await this.ctx.storage.get<ScoreEntry[]>('scores')) ?? []
+  }
+
+  // Keep the top scores (client-reported: this is a demo, so no cheat protection)
+  private async recordScore(name: unknown, score: unknown) {
+    if (typeof score !== 'number' || !Number.isFinite(score) || score <= 0) return
+    const entry: ScoreEntry = {
+      name: typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '',
+      score: Math.floor(score)
+    }
+
+    const scores = await this.scores()
+    if (scores.length >= LEADERBOARD_SIZE && entry.score <= scores[scores.length - 1].score) return
+    scores.push(entry)
+    scores.sort((a, b) => b.score - a.score)
+    scores.length = Math.min(scores.length, LEADERBOARD_SIZE)
+
+    await this.ctx.storage.put('scores', scores)
+    this.broadcast({ t: 'scores', scores })
   }
 
   private players(): PlayerInfo[] {

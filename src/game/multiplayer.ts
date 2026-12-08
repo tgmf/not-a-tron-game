@@ -87,6 +87,7 @@ const handleMessage = (msg: any) => {
       local.player.setColor(msg.color)
       msg.peers.forEach((peer: { id: string; color: number }) => addRemote(peer.id, peer.color))
       setArenaTargetSize(msg.arena)
+      useGameStore().leaderboard = msg.scores ?? []
 
       // Not started yet: move off the shared origin to a free spot
       const playerStore = usePlayerStore()
@@ -119,6 +120,9 @@ const handleMessage = (msg: any) => {
       break
     case 'die':
       remote?.die()
+      break
+    case 'scores':
+      useGameStore().leaderboard = msg.scores
       break
     case 'sync':
       if (!remote) break
@@ -167,7 +171,11 @@ export const sendState = () => {
   })
 }
 
-export const sendDie = () => send({ t: 'die' })
+// The final score rides along for the server's leaderboard
+export const sendDie = () => {
+  const gameStore = useGameStore()
+  send({ t: 'die', score: Math.floor(gameStore.score), name: gameStore.playerName })
+}
 
 // Called every rendered frame
 export const updateMultiplayer = (deltaTime: number) => {

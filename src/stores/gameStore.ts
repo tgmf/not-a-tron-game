@@ -45,6 +45,8 @@ export const useGameStore = defineStore('game', () => {
   const highScore = ref(loadHighScore())
   const gameTime = ref(0)
   const playerName = ref(loadPlayerName())
+  // Shared top scores, sent by the multiplayer server (empty when offline)
+  const leaderboard = ref<{ name: string; score: number }[]>([])
 
   // Get other stores
   const playerStore = usePlayerStore()
@@ -99,6 +101,7 @@ export const useGameStore = defineStore('game', () => {
     highScore,
     gameTime,
     playerName,
+    leaderboard,
     // Getters
     isGameOver,
     playerDirection,

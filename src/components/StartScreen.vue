@@ -10,6 +10,16 @@
 
             <p class="high-score">High score: {{ Math.floor(gameStore.highScore).toLocaleString() }}</p>
 
+            <template v-if="gameStore.leaderboard.length">
+                <h3>Leaderboard</h3>
+                <ol class="leaderboard">
+                    <li v-for="(entry, i) in gameStore.leaderboard" :key="i">
+                        <span>{{ entry.name || 'Anonymous' }}</span>
+                        <span>{{ entry.score.toLocaleString() }}</span>
+                    </li>
+                </ol>
+            </template>
+
             <h3>Controls</h3>
             <ul>
                 <li><strong>Space:</strong> Start/Pause</li>
@@ -91,9 +101,15 @@ h3 {
     margin-bottom: 0.5rem;
 }
 
-ul {
+ul,
+ol {
     padding-left: 1.2rem;
     margin: 0;
+}
+
+.leaderboard li span:last-child {
+    float: right;
+    margin-left: 1rem;
 }
 
 .name {
