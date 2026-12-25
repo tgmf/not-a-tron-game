@@ -33,6 +33,14 @@
                 <li><strong>Tap left/right half:</strong> Turn</li>
                 <li><strong>❚❚ at the top:</strong> Pause</li>
             </ul>
+            <template v-if="gamepadConnected">
+                <h3>Controller</h3>
+                <ul>
+                    <li><strong>A / ✕:</strong> Start</li>
+                    <li><strong>Menu / Options:</strong> Start/Pause</li>
+                    <li><strong>D-pad, left stick or bumpers:</strong> Turn</li>
+                </ul>
+            </template>
 
             <div class="buttons">
                 <button class="share" @click="share">{{ copied ? 'Link copied!' : 'Invite players' }}</button>
@@ -51,6 +59,9 @@ import { useGameStore } from '../stores/gameStore';
 
 export default defineComponent({
     name: 'StartScreen',
+    props: {
+        gamepadConnected: { type: Boolean, default: false }
+    },
     emits: ['play'],
     setup(_, { emit }) {
         const gameStore = useGameStore();
