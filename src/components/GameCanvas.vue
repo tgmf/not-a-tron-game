@@ -1,7 +1,7 @@
 <template>
     <div>
         <div id="game-canvas" tabindex="0" @keydown="handleKeyInput"></div>
-        <StartScreen v-if="gameStore.isPlaying && !playerStore.isMoving" @play="play" />
+        <StartScreen v-if="gameStore.isPlaying && !playerStore.isMoving" :gamepad-connected="gamepadConnected" @play="play" />
         <TouchControls v-if="gameStore.isPlaying && playerStore.isMoving" @turn="touchTurn" @pause="touchPause" />
         <div v-if="gameStore.isGameOver" class="game-over">
             <h2>Game Over!</h2>
@@ -23,6 +23,7 @@ import { updateCameraPosition, updateOrbitingCamera } from '../game/camera'
 import { initThree, handleResize, getSceneObjects, updateArena } from '../game/gameInit';
 import { initMultiplayer, updateMultiplayer, disposeMultiplayer } from '../game/multiplayer';
 import { handleKeyDown, updateGame, resetGame, toggleMoving, turn } from '../game/gameLogic';
+import { createGamepadInput } from '../game/gamepad';
 import StartScreen from './StartScreen.vue';
 import TouchControls from './TouchControls.vue';
 
@@ -48,13 +49,22 @@ export default defineComponent({
         let accumulator = 0;
         let animationFrameId: number | null = null;
 
+        // Controller
+        const GAME_OVER_LOCK = 500; // ms before a controller can restart, so a late press doesn't skip the score
+        const gamepad = createGamepadInput();
+        const gamepadConnected = ref(false);
+        let gameOverAt = 0;
+
         const onGameEnd = (payload: unknown) => {
             console.log('Game over!', payload);
+            gameOverAt = performance.now();
+            gamepad.rumble();
         };
 
         // Handle keyboard input
         const handleKeyInput = (event: KeyboardEvent) => {
             if (!sceneObjects.value) return;
+            gamepad.deactivate();
             handleKeyDown(event, sceneObjects.value.player, sceneObjects.value);
         };
 
@@ -76,12 +86,31 @@ export default defineComponent({
         // Touch buttons (mobile)
         const touchTurn = (side: 'left' | 'right') => {
             if (!sceneObjects.value) return;
+            gamepad.deactivate();
             turn(side, sceneObjects.value.player, sceneObjects.value);
         };
 
         const touchPause = () => {
             if (!sceneObjects.value || !playerStore.isMoving) return;
             toggleMoving(sceneObjects.value);
+        };
+
+        // Controller: same actions as the keyboard, read once per frame
+        const handleGamepad = () => {
+            if (!sceneObjects.value) return;
+            const { confirm, menu, turns, connected, lost } = gamepad.poll();
+            gamepadConnected.value = connected;
+
+            if (playerStore.isMoving) {
+                if (menu || lost) {
+                    toggleMoving(sceneObjects.value);
+                    return;
+                }
+                for (const side of turns) turn(side, sceneObjects.value.player, sceneObjects.value);
+            } else if (confirm || menu) {
+                if (gameStore.isPlaying) play();
+                else if (performance.now() - gameOverAt >= GAME_OVER_LOCK) restartGame();
+            }
         };
 
         // Watch for game over state changes to focus the Play Again button
@@ -102,6 +131,8 @@ export default defineComponent({
             // Calculate delta time (in seconds), clamped for long pauses
             const delta = Math.min((time - lastTime) / 1000, MAX_FRAME_DELTA);
             lastTime = time;
+
+            handleGamepad();
 
             // Update game state in fixed steps
             accumulator += delta;
@@ -200,7 +231,8 @@ export default defineComponent({
             play,
             touchTurn,
             touchPause,
-            playAgainButton
+            playAgainButton,
+            gamepadConnected
         };
     }
 });

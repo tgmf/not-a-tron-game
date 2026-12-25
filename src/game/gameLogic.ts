@@ -70,6 +70,9 @@ export const handleKeyDown = (
   player: Player,
   sceneObjects: any
 ) => {
+  // Holding a key must not keep turning (or pausing)
+  if (event.repeat) return
+
   switch (event.code) {
     case 'Space':
       toggleMoving(sceneObjects)
