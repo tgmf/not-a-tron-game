@@ -38,9 +38,10 @@
                 <ul>
                     <li><strong>A / ✕:</strong> Start</li>
                     <li><strong>Menu / Options:</strong> Start/Pause</li>
-                    <li><strong>D-pad, left stick or bumpers:</strong> Turn</li>
+                    <li><strong>D-pad, bumpers or triggers:</strong> Turn</li>
                 </ul>
             </template>
+            <p v-else class="keys optional">Controller supported</p>
 
             <div class="buttons">
                 <button class="share" @click="share">{{ copied ? 'Link copied!' : 'Invite players' }}</button>

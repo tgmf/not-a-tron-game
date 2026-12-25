@@ -3,20 +3,16 @@
 // Button numbers of the "standard" layout (Xbox / PlayStation names)
 const CONFIRM_BUTTON = 0 // A / ✕
 const MENU_BUTTON = 9 // Menu / Options
-const LEFT_BUTTONS = [4, 14] // LB / L1, D-pad left
-const RIGHT_BUTTONS = [5, 15] // RB / R1, D-pad right
-const STICK_AXIS = 0 // left stick, horizontal
+// No sticks: they're too easy to move by accident
+const LEFT_BUTTONS = [4, 6, 14] // LB / L1, LT / L2, D-pad left
+const RIGHT_BUTTONS = [5, 7, 15] // RB / R1, RT / R2, D-pad right
+const TRIGGERS = [6, 7]
 
-// The stick turns past the first value, and must come back under the second to turn again
-const STICK_ON = 0.6
-const STICK_OFF = 0.3
+// A trigger turns when pulled past the first value, and must come back to the second to turn again
+const TRIGGER_ON = 0.5
+const TRIGGER_OFF = 0.3
 
 type Side = 'left' | 'right'
-
-interface PadState {
-  pressed: boolean[]
-  stick: Side | null
-}
 
 export interface GamepadActions {
   confirm: boolean
@@ -26,17 +22,13 @@ export interface GamepadActions {
   lost: boolean // the controller being played with has just disconnected
 }
 
-const readStick = (x: number, previous: Side | null): Side | null => {
-  if (x <= -STICK_ON) return 'left'
-  if (x >= STICK_ON) return 'right'
-  // Still held until it's back near the centre
-  if (previous === 'left' && x < -STICK_OFF) return 'left'
-  if (previous === 'right' && x > STICK_OFF) return 'right'
-  return null
-}
+const isPressed = (button: GamepadButton, index: number, wasPressed: boolean): boolean =>
+  TRIGGERS.includes(index)
+    ? button.value > (wasPressed ? TRIGGER_OFF : TRIGGER_ON)
+    : button.pressed
 
 export const createGamepadInput = () => {
-  const states = new Map<number, PadState>()
+  const states = new Map<number, boolean[]>() // which buttons were down, per controller
   let activeIndex: number | null = null // the controller being played with, if any
 
   // Only the standard layout: on anything else we can't tell which button is which
@@ -67,22 +59,18 @@ export const createGamepadInput = () => {
 
     for (const pad of pads) {
       const previous = states.get(pad.index)
-      const state: PadState = {
-        pressed: pad.buttons.map((button) => button.pressed),
-        stick: readStick(pad.axes[STICK_AXIS] ?? 0, previous?.stick ?? null)
-      }
-      states.set(pad.index, state)
+      const pressed = pad.buttons.map((button, i) => isPressed(button, i, !!previous?.[i]))
+      states.set(pad.index, pressed)
 
       // The press that makes the browser reveal the controller only wakes it up
       if (!previous) continue
 
-      const justPressed = (button: number) => state.pressed[button] && !previous.pressed[button]
+      const justPressed = (button: number) => pressed[button] && !previous[button]
       const confirm = justPressed(CONFIRM_BUTTON)
       const menu = justPressed(MENU_BUTTON)
       const turns: Side[] = []
       if (LEFT_BUTTONS.some(justPressed)) turns.push('left')
       if (RIGHT_BUTTONS.some(justPressed)) turns.push('right')
-      if (state.stick && state.stick !== previous.stick) turns.push(state.stick)
 
       if (confirm || menu || turns.length) activeIndex = pad.index
       actions.confirm ||= confirm
